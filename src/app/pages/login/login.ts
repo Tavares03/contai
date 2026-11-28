@@ -17,11 +17,10 @@ import { Pipo } from '../../ui/pipo/pipo';
       </section>
 
       <div class="box">
-        <button type="button" class="btn btn-dark btn-block" [disabled]="busy()" (click)="google()">
-          <span class="g" aria-hidden="true">G</span> Entrar com Google
-        </button>
-
-        <p class="or"><span>ou com e-mail</span></p>
+        <div class="segmented tabs" role="group" aria-label="Entrar ou criar conta">
+          <button type="button" [attr.aria-pressed]="mode() === 'entrar'" (click)="setMode('entrar')">Entrar</button>
+          <button type="button" [attr.aria-pressed]="mode() === 'criar'" (click)="setMode('criar')">Criar conta</button>
+        </div>
 
         <form (submit)="$event.preventDefault(); submit()" novalidate>
           <div class="field">
@@ -46,14 +45,20 @@ import { Pipo } from '../../ui/pipo/pipo';
           </button>
         </form>
 
-        <div class="links">
-          <button type="button" (click)="toggle()">
-            {{ mode() === 'entrar' ? 'Não tem conta? Criar conta' : 'Já tem conta? Entrar' }}
-          </button>
-          @if (mode() === 'entrar') {
+        @if (mode() === 'entrar') {
+          <div class="links">
             <button type="button" (click)="reset()">Esqueci a senha</button>
-          }
-        </div>
+          </div>
+        }
+
+        @if (iosApp) {
+          <p class="note">No app instalado no iPhone, entre com e-mail e senha.</p>
+        } @else {
+          <p class="or"><span>ou</span></p>
+          <button type="button" class="btn btn-ghost btn-block" [disabled]="busy()" (click)="google()">
+            <span class="g" aria-hidden="true">G</span> Continuar com Google
+          </button>
+        }
       </div>
     </div>
   `,
@@ -89,6 +94,18 @@ import { Pipo } from '../../ui/pipo/pipo';
       color: var(--ink);
       font-weight: 800;
       font-size: 0.85rem;
+    }
+    .tabs {
+      margin-bottom: 16px;
+    }
+    .note {
+      margin-top: 20px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      background: var(--surface-2);
+      color: var(--ink-2);
+      font-size: 0.88rem;
+      text-align: center;
     }
     .or {
       display: flex;
@@ -144,6 +161,12 @@ export class LoginPage {
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly info = signal<string | null>(null);
+  /** App instalado na tela de início do iPhone: o login com Google por janela não é confiável ali. */
+  protected readonly iosApp =
+    typeof navigator !== 'undefined' &&
+    /iPhone|iPad|iPod/.test(navigator.userAgent) &&
+    ((navigator as Navigator & { standalone?: boolean }).standalone === true ||
+      matchMedia('(display-mode: standalone)').matches);
 
   private async run(fn: () => Promise<void>, after?: () => void) {
     this.busy.set(true);
@@ -189,8 +212,8 @@ export class LoginPage {
     );
   }
 
-  protected toggle() {
-    this.mode.update((m) => (m === 'entrar' ? 'criar' : 'entrar'));
+  protected setMode(m: 'entrar' | 'criar') {
+    this.mode.set(m);
     this.error.set(null);
     this.info.set(null);
   }

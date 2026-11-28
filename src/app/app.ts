@@ -9,6 +9,7 @@ import { ToastService } from './core/toast.service';
 import { Icon, type IconName } from './ui/icon';
 import { Pipo } from './ui/pipo/pipo';
 import { MascotService } from './core/mascot.service';
+import { UpdateService } from './core/update.service';
 
 interface NavItem {
   path: string;
@@ -33,6 +34,8 @@ export class App {
   protected readonly theme = inject(ThemeService);
   // Humor do Pipo (também atualiza o ícone da aba).
   protected readonly mascot = inject(MascotService);
+  // Atualiza o app instalado quando sai versão nova.
+  protected readonly update = inject(UpdateService);
 
   protected readonly left: NavItem[] = [
     { path: '/', label: 'Início', icon: 'home', exact: true },

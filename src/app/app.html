@@ -60,6 +60,14 @@
   }
 </main>
 
+@if (update.ready()) {
+  <div class="update-bar" [class.with-nav]="showNav()" role="status">
+    <app-icon name="sparkles" [size]="18" />
+    <span>Saiu uma versão nova do Contaí.</span>
+    <button type="button" (click)="update.apply()">Atualizar</button>
+  </div>
+}
+
 <div class="toasts" [class.with-nav]="showNav()" aria-live="polite">
   @for (t of toast.toasts(); track t.id) {
     <div class="toast" [class.erro]="t.kind === 'erro'" role="status">

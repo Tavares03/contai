@@ -19,6 +19,44 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const hasId = (v: unknown) => isObj(v) && typeof v['id'] === 'string' && v['id'].length > 0;
 const METHODS = new Set(PAYMENT_METHODS.map((m) => m.id));
 
+/**
+ * Lê o que ficou guardado no aparelho pelo modo local (antes da nuvem).
+ * Devolve null se não houver nada do usuário (só categorias padrão não contam).
+ */
+export function readLocalBackup(storage: Storage, prefix = 'contai.v1.'): BackupFile | null {
+  const list = (c: string): unknown[] => {
+    try {
+      const raw = storage.getItem(prefix + c);
+      const obj = raw ? JSON.parse(raw) : {};
+      return isObj(obj) ? Object.values(obj) : [];
+    } catch {
+      return [];
+    }
+  };
+  const expenses = list('expenses');
+  const incomes = list('incomes');
+  const cards = list('cards');
+  if (!expenses.length && !incomes.length && !cards.length) return null;
+  const settings = list('settings').filter(isObj);
+  try {
+    return validateBackup({
+      app: 'controle-financeiro',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        categories: list('categories'),
+        cards,
+        expenses,
+        incomes,
+        goals: settings.find((s) => s['id'] === 'goals'),
+        mascot: settings.find((s) => s['id'] === 'mascot'),
+      },
+    });
+  } catch {
+    return null;
+  }
+}
+
 export function parseBackupText(text: string): BackupFile {
   let json: unknown;
   try {

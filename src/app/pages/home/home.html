@@ -4,6 +4,23 @@
     <a class="icon-btn gear" routerLink="/ajustes" aria-label="Ajustes"><app-icon name="settings" /></a>
   </header>
 
+  @if (migration.pending(); as b) {
+    <section class="migrate" aria-labelledby="migrar">
+      <app-icon name="cloud" [size]="22" />
+      <div>
+        <h2 id="migrar">Dados deste aparelho</h2>
+        <p>
+          Encontrei {{ b.data.expenses.length }} gastos, {{ b.data.incomes.length }} rendas e
+          {{ b.data.cards.length }} cartões salvos aqui, de antes da nuvem. Quer levar tudo para a sua conta?
+        </p>
+        <div class="migrate-actions">
+          <button type="button" class="btn btn-dark" (click)="migration.send()">Enviar para a conta</button>
+          <button type="button" class="btn btn-ghost" (click)="migration.later()">Agora não</button>
+        </div>
+      </div>
+    </section>
+  }
+
   <a class="pipo-row" routerLink="/ajustes/pipo" [attr.aria-label]="'Pipo diz: ' + mascot.message()">
     <app-pipo class="pipo-home" [mood]="mascot.mood()" [look]="state.look()" />
     <p class="bubble">{{ mascot.message() }}</p>

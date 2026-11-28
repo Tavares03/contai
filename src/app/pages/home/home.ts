@@ -14,6 +14,7 @@ import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
 import { Icon } from '../../ui/icon';
 import { Pipo } from '../../ui/pipo/pipo';
 import { MascotService } from '../../core/mascot.service';
+import { MigrationService } from '../../core/migration.service';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { ProgressBar } from '../../ui/progress-bar';
@@ -32,6 +33,7 @@ export class HomePage {
   protected ms = inject(MonthService);
   protected theme = inject(ThemeService);
   protected mascot = inject(MascotService);
+  protected migration = inject(MigrationService);
   protected readonly tint = tint;
   protected readonly shortDate = shortDate;
   protected readonly nameOf = monthName;

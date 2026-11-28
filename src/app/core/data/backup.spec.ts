@@ -1,5 +1,5 @@
 import { DEFAULT_CATEGORIES, DEFAULT_GOALS } from './defaults';
-import { parseBackupText, validateBackup } from './backup';
+import { parseBackupText, readLocalBackup, validateBackup } from './backup';
 
 const valid = {
   app: 'controle-financeiro',
@@ -45,6 +45,39 @@ describe('validateBackup', () => {
     const b = validateBackup(structuredClone(valid));
     expect(b.data.expenses).toHaveLength(1);
     expect(b.data.goals.id).toBe('goals');
+  });
+});
+
+describe('readLocalBackup', () => {
+  const mem = (rows: Record<string, unknown>) => {
+    const m = new Map(Object.entries(rows).map(([k, v]) => [k, JSON.stringify(v)]));
+    return { getItem: (k: string) => m.get(k) ?? null } as Storage;
+  };
+
+  it('sem dados no aparelho devolve null', () => {
+    expect(readLocalBackup(mem({}))).toBeNull();
+  });
+
+  it('só com as categorias padrão também devolve null', () => {
+    expect(readLocalBackup(mem({ 'contai.v1.categories': { 'cat-comida': DEFAULT_CATEGORIES[0] } }))).toBeNull();
+  });
+
+  it('monta um backup com o que está no aparelho', () => {
+    const b = readLocalBackup(
+      mem({
+        'contai.v1.expenses': { e1: valid.data.expenses[0] },
+        'contai.v1.categories': { 'cat-comida': DEFAULT_CATEGORIES[0] },
+        'contai.v1.settings': { mascot: { id: 'mascot', head: 'coroa', eyes: 'nenhum', neck: 'nenhum', extra: 'nenhum' } },
+      }),
+    )!;
+    expect(b.data.expenses).toHaveLength(1);
+    expect(b.data.categories).toHaveLength(1);
+    expect(b.data.mascot?.head).toBe('coroa');
+  });
+
+  it('dado corrompido no aparelho é ignorado', () => {
+    const s = { getItem: (k: string) => (k === 'contai.v1.expenses' ? '{quebrado' : null) } as Storage;
+    expect(readLocalBackup(s)).toBeNull();
   });
 });
 
