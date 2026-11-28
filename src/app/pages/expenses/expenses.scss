@@ -1,0 +1,144 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 -8px 12px;
+}
+
+.total {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: baseline;
+  gap: 8px;
+  padding: 0 8px;
+  line-height: 1.2;
+
+  strong {
+    font-size: 1.35rem;
+  }
+  span {
+    font-size: 0.85rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .total {
+    flex: 0 0 auto;
+    display: grid;
+    justify-items: end;
+    gap: 0;
+  }
+}
+
+.filters {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  color: var(--muted);
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    outline: none;
+    font-size: 1rem;
+    color: var(--ink);
+  }
+  &:focus-within {
+    border-color: var(--butter-deep);
+  }
+}
+
+.selects {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.pill {
+  flex: none;
+  min-height: 40px;
+  padding: 0 30px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--surface)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236e6149' stroke-width='3'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+  appearance: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+
+  &.on {
+    background-color: var(--butter);
+    border-color: var(--butter-deep);
+    color: var(--butter-ink);
+  }
+  &.clear {
+    padding: 0 14px;
+    background-image: none;
+  }
+}
+
+.day {
+  margin-top: 18px;
+}
+
+.day-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-family: var(--font-body);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.item {
+  text-decoration: none;
+  color: inherit;
+  min-height: 64px;
+}
+
+.info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.title {
+  font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sub {
+  font-size: 0.82rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.amt {
+  font-weight: 700;
+  white-space: nowrap;
+}

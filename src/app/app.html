@@ -1,0 +1,73 @@
+@if (showNav()) {
+  <nav class="nav" aria-label="Navegação principal">
+    <a class="brand" routerLink="/" aria-label="Manteiga, início">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span class="brand-name">Manteiga</span>
+    </a>
+    <div class="nav-items">
+      @for (item of left; track item.path) {
+        <a
+          class="nav-item"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          [routerLinkActiveOptions]="{ exact: !!item.exact }"
+          #rla="routerLinkActive"
+          [attr.aria-current]="rla.isActive ? 'page' : null"
+        >
+          <app-icon [name]="item.icon" [size]="22" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+      <a class="nav-add" routerLink="/novo" aria-label="Lançar gasto">
+        <span class="nav-add-btn"><app-icon name="plus" [size]="26" [stroke]="2.5" /></span>
+        <span class="nav-add-label">Lançar gasto</span>
+      </a>
+      @for (item of right; track item.path) {
+        <a
+          class="nav-item"
+          [routerLink]="item.path"
+          routerLinkActive="active"
+          #rla="routerLinkActive"
+          [attr.aria-current]="rla.isActive ? 'page' : null"
+        >
+          <app-icon [name]="item.icon" [size]="22" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+      <a class="nav-item desk-only" routerLink="/ajustes" routerLinkActive="active">
+        <app-icon name="settings" [size]="22" />
+        <span>Ajustes</span>
+      </a>
+    </div>
+  </nav>
+}
+
+<main class="main" [class.with-nav]="showNav()">
+  @if (loading()) {
+    <div class="splash" role="status">
+      <span class="brand-mark big" aria-hidden="true"></span>
+      <p>Carregando seus dados…</p>
+      @if (state.loadError(); as err) {
+        <p class="small neg">{{ err }}</p>
+      } @else if (slow()) {
+        <p class="muted small">
+          Está demorando? Na primeira vez em um aparelho é preciso estar conectado à internet.
+        </p>
+      }
+    </div>
+  } @else {
+    <router-outlet />
+  }
+</main>
+
+<div class="toasts" [class.with-nav]="showNav()" aria-live="polite">
+  @for (t of toast.toasts(); track t.id) {
+    <div class="toast" [class.erro]="t.kind === 'erro'" role="status">
+      <app-icon [name]="t.kind === 'erro' ? 'alert' : 'check'" [size]="18" />
+      <span>{{ t.text }}</span>
+      <button type="button" class="toast-x" (click)="toast.dismiss(t.id)" aria-label="Fechar aviso">
+        <app-icon name="close" [size]="16" />
+      </button>
+    </div>
+  }
+</div>

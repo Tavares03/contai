@@ -1,0 +1,89 @@
+<div class="page">
+  <app-page-head title="Gastos" [settings]="true" />
+
+  <div class="bar">
+    <app-month-switcher />
+    <p class="total">
+      <strong class="display-num">{{ total() | brl }}</strong>
+      <span class="muted">em {{ filtered().length }} {{ filtered().length === 1 ? 'lançamento' : 'lançamentos' }}</span>
+    </p>
+  </div>
+
+  <div class="filters">
+    <label class="search">
+      <app-icon name="search" [size]="18" />
+      <span class="sr-only">Buscar</span>
+      <input
+        type="search"
+        placeholder="Buscar gasto"
+        [value]="query()"
+        (input)="onQuery($any($event.target).value)"
+        enterkeyhint="search"
+      />
+    </label>
+    <div class="selects">
+      <select class="pill" [class.on]="cat()" [value]="cat()" (change)="onCat($any($event.target).value)" aria-label="Filtrar por categoria">
+        <option value="">Categoria</option>
+        @for (c of state.categories(); track c.id) {
+          <option [value]="c.id">{{ c.icon }} {{ c.name }}</option>
+        }
+      </select>
+      <select class="pill" [class.on]="method()" [value]="method()" (change)="onMethod($any($event.target).value)" aria-label="Filtrar por forma de pagamento">
+        <option value="">Pagamento</option>
+        @for (m of methods; track m.id) {
+          <option [value]="m.id">{{ m.label }}</option>
+        }
+      </select>
+      @if (state.cards().length) {
+        <select class="pill" [class.on]="card()" [value]="card()" (change)="onCard($any($event.target).value)" aria-label="Filtrar por cartão">
+          <option value="">Cartão</option>
+          @for (c of state.cards(); track c.id) {
+            <option [value]="c.id">{{ c.name }}</option>
+          }
+        </select>
+      }
+      @if (hasFilters()) {
+        <button type="button" class="pill clear" (click)="clear()">Limpar</button>
+      }
+    </div>
+  </div>
+
+  @if (groups().length) {
+    @for (g of groups(); track g.key) {
+      <section class="day">
+        <h2 class="day-head">
+          <span>{{ g.title }}</span>
+          <span class="num muted">{{ g.total | brl }}</span>
+        </h2>
+        <ul class="rows">
+          @for (p of g.rows; track p.expense.id + '-' + p.index) {
+            <li>
+              <a class="row item" [routerLink]="['/gastos', p.expense.id]">
+                <span class="cat-dot" [style.background]="tint(theme.paint(category(p.expense.categoryId).color), 22)" aria-hidden="true">
+                  {{ category(p.expense.categoryId).icon }}
+                </span>
+                <span class="info">
+                  <span class="title">{{ p.expense.description || category(p.expense.categoryId).name }}</span>
+                  <span class="sub">{{ sub(p) }}</span>
+                </span>
+                <span class="amt num">{{ p.amount | brl }}</span>
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  } @else if (hasFilters()) {
+    <div class="empty">
+      <h3>Nada encontrado</h3>
+      <p>Nenhum gasto de {{ monthName() }} combina com esses filtros.</p>
+      <button type="button" class="btn btn-ghost" (click)="clear()">Limpar filtros</button>
+    </div>
+  } @else {
+    <div class="empty">
+      <h3>Nenhum gasto em {{ monthName() }}</h3>
+      <p>Lance o que você gastou e acompanhe para onde vai o seu dinheiro.</p>
+      <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" /> Lançar gasto</a>
+    </div>
+  }
+</div>

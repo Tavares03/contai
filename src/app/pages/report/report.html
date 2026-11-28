@@ -1,0 +1,231 @@
+<div class="page">
+  <app-page-head title="Relatório" [settings]="true" />
+  <div class="month-line"><app-month-switcher /></div>
+
+  @if (summary().spent === 0 && summary().income === 0 && summary().cashOut.total === 0) {
+    <div class="empty">
+      <h3>Nada para mostrar em {{ monthName() }}</h3>
+      <p>Lance gastos e cadastre sua renda para ver o relatório do mês.</p>
+      <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />Lançar gasto</a>
+    </div>
+  } @else {
+    <!-- Resumo -->
+    <section class="summary">
+      <div class="sum-main">
+        <p class="label">Gastei em {{ monthName() }}</p>
+        <p class="value display-num">{{ summary().spent | brl }}</p>
+        @if (spentPctOfIncome() !== null) {
+          <p class="sub"><strong>{{ spentPctOfIncome() | pct }}</strong> da renda de {{ summary().income | brl }}</p>
+        }
+        <div class="compare">
+          @if (comparison().totalVsPrev !== null) {
+            <span class="badge" [class.up]="comparison().totalVsPrev! > 0" [class.down]="comparison().totalVsPrev! < 0">
+              <app-icon [name]="comparison().totalVsPrev! > 0 ? 'arrow-up' : 'arrow-down'" [size]="12" [stroke]="3" />
+              {{ abs(comparison().totalVsPrev!) | pct }} vs {{ prevName() }}
+            </span>
+          }
+          @if (comparison().totalVsAvg3 !== null) {
+            <span class="badge" [class.up]="comparison().totalVsAvg3! > 0" [class.down]="comparison().totalVsAvg3! < 0">
+              <app-icon [name]="comparison().totalVsAvg3! > 0 ? 'arrow-up' : 'arrow-down'" [size]="12" [stroke]="3" />
+              {{ abs(comparison().totalVsAvg3!) | pct }} vs média dos últimos meses
+            </span>
+          }
+        </div>
+      </div>
+      <dl class="sum-grid">
+        <div>
+          <dt>Renda</dt>
+          <dd class="num">{{ summary().income | brl }}</dd>
+        </div>
+        <div>
+          <dt>Saídas do mês</dt>
+          <dd class="num">{{ summary().cashOut.total | brl }}</dd>
+          <span class="tiny">{{ summary().cashOut.upfront | brl }} à vista + {{ summary().cashOut.invoices | brl }} em faturas</span>
+        </div>
+        <div>
+          <dt>{{ summary().balance < 0 ? 'Faltou' : 'Sobrou' }}</dt>
+          <dd class="num" [class.neg]="summary().balance < 0">{{ summary().balance | brl }}</dd>
+        </div>
+      </dl>
+    </section>
+
+    @if (phrases().length) {
+      <section class="section phrases" aria-label="Resumo em frases">
+        <ul>
+          @for (p of phrases(); track $index) {
+            <li><app-icon name="sparkles" [size]="16" />{{ p }}</li>
+          }
+        </ul>
+      </section>
+    }
+
+    <!-- Categorias -->
+    @if (categoryRows().length) {
+      <section class="section">
+        <div class="section-title">
+          <h2>Por categoria</h2>
+        </div>
+        <ul class="rows cats">
+          @for (r of categoryRows(); track r.categoryId) {
+            <li class="cat-row">
+              <span class="cat-dot" [style.background]="tint(theme.paint(r.cat.color), 22)" aria-hidden="true">{{ r.cat.icon }}</span>
+              <div class="cr-body">
+                <div class="cr-top">
+                  <span class="cr-name">{{ r.cat.name }}</span>
+                  <strong class="num">{{ r.amount | brl }}</strong>
+                </div>
+                <div class="cr-bar" aria-hidden="true">
+                  <span [style.width.%]="barWidth(r.amount)" [style.background]="theme.paint(r.cat.color)"></span>
+                </div>
+                <div class="cr-meta">
+                  <span>
+                    @if (r.pctOfIncome !== null) {
+                      <strong>{{ r.pctOfIncome | pct }}</strong> da renda ·
+                    }
+                    {{ r.pctOfSpent | pct }} dos gastos
+                  </span>
+                  <span class="cr-badges">
+                    @if (r.vsPrev !== null && r.vsPrev > -0.5 && r.vsPrev < 0.5) {
+                      <span class="badge">igual a {{ prevName() }}</span>
+                    } @else if (r.vsPrev !== null) {
+                      <span class="badge" [class.up]="r.vsPrev > 0" [class.down]="r.vsPrev < 0" [attr.title]="'Em ' + prevName() + ': ' + (r.prev | brl)">
+                        <app-icon [name]="r.vsPrev > 0 ? 'arrow-up' : 'arrow-down'" [size]="12" [stroke]="3" />
+                        {{ abs(r.vsPrev) | pct }} vs {{ prevName() }}
+                      </span>
+                    } @else if (comparison().prevSpent > 0) {
+                      <span class="badge">não teve em {{ prevName() }}</span>
+                    }
+                    @if (r.vsAvg3 !== null && (r.vsAvg3 >= 0.5 || r.vsAvg3 <= -0.5)) {
+                      <span class="badge" [class.up]="r.vsAvg3 > 0" [class.down]="r.vsAvg3 < 0">
+                        {{ r.vsAvg3 > 0 ? '+' : '−' }}{{ abs(r.vsAvg3) | pct }} vs média
+                      </span>
+                    }
+                  </span>
+                </div>
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <div class="two">
+      <!-- Formas de pagamento -->
+      @if (summary().byMethod.length) {
+        <section class="section">
+          <div class="section-title"><h2>Como paguei</h2></div>
+          <ul class="rows">
+            @for (m of summary().byMethod; track m.method) {
+              <li class="row">
+                <span class="m-ico" aria-hidden="true"><app-icon [name]="methodIcon[m.method]" [size]="20" /></span>
+                <span class="m-info">
+                  <span class="m-name">{{ methodLabel[m.method] }}</span>
+                  <app-progress [pct]="m.pct" [label]="methodLabel[m.method]" />
+                </span>
+                <span class="m-right">
+                  <strong class="num">{{ m.amount | brl }}</strong>
+                  <span class="muted tiny">{{ m.pct | pct }} dos gastos</span>
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+
+      <!-- Cartões -->
+      @if (cardRows().length) {
+        <section class="section">
+          <div class="section-title"><h2>Por cartão</h2><a routerLink="/cartoes">Faturas</a></div>
+          <ul class="rows">
+            @for (c of cardRows(); track c.cardId) {
+              <li class="row">
+                <span class="m-ico" [style.background]="tint(theme.paint(c.card?.color ?? '#8f877a'), 25)" aria-hidden="true">
+                  <app-icon name="card" [size]="20" />
+                </span>
+                <span class="m-info">
+                  <span class="m-name">{{ cardName(c.cardId) }}</span>
+                  <app-progress [pct]="c.pct" [tint]="theme.paint(c.card?.color ?? '#8f877a')" [label]="cardName(c.cardId)" />
+                </span>
+                <span class="m-right">
+                  <strong class="num">{{ c.amount | brl }}</strong>
+                  <span class="muted tiny">{{ c.pct | pct }} dos gastos</span>
+                </span>
+              </li>
+            }
+          </ul>
+        </section>
+      }
+    </div>
+
+    <!-- Rendas -->
+    @if (summary().incomeItems.length) {
+      <section class="section">
+        <div class="section-title"><h2>Rendas do mês</h2><a routerLink="/ajustes/rendas">Editar</a></div>
+        <ul class="rows">
+          @for (i of summary().incomeItems; track i.income.id) {
+            <li class="row">
+              <span class="m-info">
+                <span class="m-name">{{ i.income.name }}</span>
+                <span class="muted tiny">{{ i.income.kind === 'fixa' ? 'Fixa, todo mês' : 'Avulsa, só neste mês' }}</span>
+              </span>
+              <strong class="num">{{ i.amount | brl }}</strong>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+
+    <!-- Metas -->
+    <section class="section">
+      <div class="section-title"><h2>Metas</h2><a routerLink="/ajustes/metas">{{ hasGoals() ? 'Editar' : 'Criar metas' }}</a></div>
+      @if (hasGoals()) {
+        <ul class="rows">
+          @if (goals().savings; as sv) {
+            <li class="goal">
+              <div class="g-top">
+                <span><app-icon name="piggy" [size]="18" /> Guardar {{ sv.targetPct }}% da renda</span>
+                <span class="badge" [class.down]="sv.level === 'ok'" [class.warn]="sv.level === 'alerta'" [class.up]="sv.level === 'estourou'">
+                  {{ sv.level === 'ok' ? 'Meta batida' : sv.level === 'alerta' ? 'Abaixo da meta' : 'Saldo negativo' }}
+                </span>
+              </div>
+              <p class="tiny muted">Sobrou {{ sv.actualPct | pct }} da renda neste mês.</p>
+            </li>
+          }
+          @for (g of goals().categories; track g.categoryId) {
+            <li class="goal">
+              <div class="g-top">
+                <span>{{ category(g.categoryId).icon }} {{ category(g.categoryId).name }}</span>
+                <span class="num"><strong>{{ g.spent | brl }}</strong> de {{ g.limit | brl }}</span>
+              </div>
+              <app-progress [pct]="g.pct" [level]="g.level" [label]="'Meta de ' + category(g.categoryId).name" />
+              @if (g.level !== 'ok') {
+                <p class="tiny" [class.neg]="g.level === 'estourou'">
+                  <app-icon name="alert" [size]="14" /> {{ g.level === 'estourou' ? 'Passou do teto' : 'Perto do teto' }} ({{ g.pct | pct }})
+                </p>
+              }
+            </li>
+          }
+          @for (g of goals().cards; track g.cardId) {
+            <li class="goal">
+              <div class="g-top">
+                <span><app-icon name="card" [size]="16" /> {{ cardName(g.cardId) }}: até {{ g.maxPct }}% do limite</span>
+                <span class="num">{{ g.usedPct | pct }} usado</span>
+              </div>
+              <app-progress [pct]="(g.usedPct / g.maxPct) * 100" [level]="g.level" [label]="'Meta do ' + cardName(g.cardId)" />
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="muted">Defina tetos por categoria, quanto quer guardar da renda e até quanto usar do limite dos cartões.</p>
+      }
+    </section>
+
+    <!-- Histórico -->
+    <section class="section">
+      <div class="section-title"><h2>Últimos 6 meses</h2></div>
+      <div class="panel">
+        <app-bar-chart [items]="historyItems()" valueLabel="Gastei" markerLabel="Renda" />
+      </div>
+    </section>
+  }
+</div>

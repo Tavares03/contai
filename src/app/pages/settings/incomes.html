@@ -1,0 +1,118 @@
+<div class="page narrow">
+  <app-page-head title="Rendas" [back]="true" />
+
+  <p class="intro">
+    Neste mês: <strong class="num">{{ totalNow() | brl }}</strong>. Renda <strong>fixa</strong> se repete todo mês sozinha;
+    <strong>avulsa</strong> vale só no mês em que entrou.
+  </p>
+
+  @if (mode().kind !== 'closed') {
+    <form class="panel form" (submit)="$event.preventDefault(); save()" novalidate>
+      <h2>{{ mode().kind === 'new' ? 'Nova renda' : 'Editar renda' }}</h2>
+
+      @if (mode().kind === 'new') {
+        <div class="segmented" role="group" aria-label="Tipo de renda">
+          <button type="button" [attr.aria-pressed]="kind() === 'fixa'" (click)="kind.set('fixa')">Fixa (todo mês)</button>
+          <button type="button" [attr.aria-pressed]="kind() === 'avulsa'" (click)="kind.set('avulsa')">Avulsa (só um mês)</button>
+        </div>
+      }
+
+      <div class="field">
+        <label for="inc-name">Nome</label>
+        <input id="inc-name" class="input" maxlength="40" [value]="name()" (input)="name.set($any($event.target).value)" placeholder="Ex.: Salário, Freela, Aluguel recebido" />
+        @if (submitted() && !name().trim()) {
+          <span class="err">Dê um nome para a renda.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="inc-val">{{ editing()?.kind === 'fixa' ? 'Valor' : 'Valor' }}</label>
+        <app-money-input inputId="inc-val" [(value)]="amount" />
+        @if (submitted() && amount() <= 0) {
+          <span class="err">Digite o valor.</span>
+        }
+      </div>
+
+      <div class="field">
+        <label for="inc-month">{{ kind() === 'fixa' ? (editing() ? 'Esse valor vale a partir de' : 'Começa em') : 'Mês em que recebeu' }}</label>
+        <select id="inc-month" class="input" (change)="month.set($any($event.target).value)">
+          @for (o of options(); track o.value) {
+            <option [value]="o.value" [selected]="o.value === month()">{{ o.label }}</option>
+          }
+        </select>
+        @if (editing()?.kind === 'fixa') {
+          <span class="hint">Os meses antes de {{ monthLabel(month()) }} continuam com o valor antigo.</span>
+        }
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-dark">Salvar</button>
+        <button type="button" class="btn btn-ghost" (click)="close()">Cancelar</button>
+      </div>
+
+      @if (editing(); as e) {
+        @if (e.kind === 'fixa') {
+          <div class="field end">
+            <label for="inc-end">Encerrar renda (último mês que conta)</label>
+            <select id="inc-end" class="input" (change)="setEnd($any($event.target).value)">
+              <option value="" [selected]="!endMonth()">Não encerrar — continua todo mês</option>
+              @for (o of options(); track o.value) {
+                <option [value]="o.value" [selected]="o.value === endMonth()">{{ o.label }}</option>
+              }
+            </select>
+          </div>
+        }
+        <button type="button" class="btn btn-danger btn-block" (click)="remove()"><app-icon name="trash" [size]="18" /> Excluir renda</button>
+      }
+    </form>
+  } @else {
+    <div class="add-row">
+      <button type="button" class="btn btn-primary" (click)="openNew('fixa')"><app-icon name="plus" [size]="18" /> Renda fixa</button>
+      <button type="button" class="btn btn-ghost" (click)="openNew('avulsa')"><app-icon name="plus" [size]="18" /> Renda avulsa</button>
+    </div>
+  }
+
+  <section class="section">
+    <div class="section-title"><h2>Fixas</h2></div>
+    @if (fixed().length) {
+      <ul class="rows">
+        @for (i of fixed(); track i.id) {
+          <li>
+            <button type="button" class="row list-btn" (click)="openEdit(i)">
+              <span class="lb-info">
+                <strong>{{ i.name }}</strong>
+                <span>{{ fixedStatus(i) }}</span>
+              </span>
+              <span class="num amt">{{ current(i) | brl }}</span>
+              <app-icon name="chevron-right" [size]="18" />
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Nenhuma renda fixa. Cadastre seu salário para ver quanto % dele vai para cada coisa.</p>
+    }
+  </section>
+
+  <section class="section">
+    <div class="section-title"><h2>Avulsas</h2></div>
+    @if (oneOff().length) {
+      <ul class="rows">
+        @for (i of oneOff(); track i.id) {
+          <li>
+            <button type="button" class="row list-btn" (click)="openEdit(i)">
+              <span class="lb-info">
+                <strong>{{ i.name }}</strong>
+                <span>{{ i.kind === 'avulsa' ? monthLabel(i.month) : '' }}</span>
+              </span>
+              <span class="num amt">{{ current(i) | brl }}</span>
+              <app-icon name="chevron-right" [size]="18" />
+            </button>
+          </li>
+        }
+      </ul>
+    } @else {
+      <p class="muted">Recebeu um dinheiro extra? Lance como renda avulsa no mês em que entrou.</p>
+    }
+  </section>
+</div>

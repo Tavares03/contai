@@ -1,0 +1,210 @@
+.tabs {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+  scrollbar-width: none;
+}
+
+.sw {
+  width: 14px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+/* O cartão de plástico: a cor do cartão vira o fundo. */
+.plastic {
+  --card: #6250d6;
+  position: relative;
+  padding: 18px 20px;
+  border-radius: 22px;
+  background: linear-gradient(135deg, var(--card), color-mix(in srgb, var(--card) 70%, #000));
+  color: #fff;
+  box-shadow: var(--shadow-float);
+  max-width: 460px;
+
+  h2 {
+    font-size: 1.25rem;
+  }
+}
+
+.pl-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.pl-kind {
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.pl-label {
+  font-size: 0.85rem;
+  opacity: 0.9;
+}
+
+.pl-used {
+  font-size: clamp(2rem, 9vw, 2.6rem);
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+
+.pl-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--butter);
+  }
+}
+
+.pl-foot {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 8px;
+  font-size: 0.88rem;
+}
+
+.pl-days {
+  margin-top: 14px;
+  font-size: 0.8rem;
+  opacity: 0.85;
+}
+
+.month-line {
+  margin: 0 -8px 8px;
+}
+
+.month-use {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+
+  div {
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface-2);
+  }
+  dt {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  dd {
+    margin: 2px 0 0;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.25rem;
+  }
+}
+
+.inv {
+  border-bottom: 1px solid var(--line);
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.inv-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+
+.inv-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.inv-month {
+  font-weight: 650;
+}
+
+.inv-sub,
+.ii-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.inv-right {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.badge.st-open {
+  background: var(--butter);
+  color: var(--butter-ink);
+}
+
+.inv-items {
+  margin: 0 0 10px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+}
+
+.cat-dot.sm {
+  width: 34px;
+  height: 34px;
+  font-size: 1rem;
+  border-radius: 10px;
+}
+
+.ii-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+}
+
+.ii-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lim-info {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lim-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+
+  .num {
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+}

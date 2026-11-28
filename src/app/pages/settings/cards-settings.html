@@ -1,0 +1,133 @@
+<div class="page narrow">
+  <app-page-head title="Meus cartões" [back]="true" />
+
+  @if (editingId()) {
+    <form class="panel form" (submit)="$event.preventDefault(); save()" novalidate>
+      <h2>{{ editingId() === 'new' ? 'Novo cartão' : 'Editar cartão' }}</h2>
+
+      <div class="field">
+        <label for="c-name">Nome do cartão</label>
+        <input id="c-name" class="input" maxlength="30" placeholder="Ex.: Nubank, Inter, Itaú" [value]="name()" (input)="name.set($any($event.target).value)" />
+        @if (submitted() && errors().includes('name')) {
+          <span class="err">Dê um nome para o cartão.</span>
+        }
+      </div>
+
+      <fieldset class="field" style="border: 0; padding: 0; margin: 0 0 16px">
+        <legend class="label" style="margin-bottom: 8px">Funções</legend>
+        <div class="chips">
+          <button type="button" class="chip" [attr.aria-pressed]="hasCredit()" (click)="hasCredit.set(!hasCredit())">
+            @if (hasCredit()) {
+              <app-icon name="check" [size]="16" />
+            }
+            Crédito
+          </button>
+          <button type="button" class="chip" [attr.aria-pressed]="hasDebit()" (click)="hasDebit.set(!hasDebit())">
+            @if (hasDebit()) {
+              <app-icon name="check" [size]="16" />
+            }
+            Débito
+          </button>
+        </div>
+        @if (submitted() && errors().includes('type')) {
+          <span class="err">Marque crédito, débito ou os dois.</span>
+        }
+      </fieldset>
+
+      @if (hasCredit()) {
+        <div class="field">
+          <label for="c-limit">Limite do crédito</label>
+          <app-money-input inputId="c-limit" [(value)]="limit" />
+          @if (submitted() && errors().includes('limit')) {
+            <span class="err">Digite o limite do cartão.</span>
+          }
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label for="c-close">Dia do fechamento</label>
+            <select id="c-close" class="input" (change)="closingDay.set(num($any($event.target).value))">
+              @for (d of days; track d) {
+                <option [value]="d" [selected]="d === closingDay()">Dia {{ d }}</option>
+              }
+            </select>
+          </div>
+          <div class="field">
+            <label for="c-due">Dia do vencimento</label>
+            <select id="c-due" class="input" (change)="dueDay.set(num($any($event.target).value))">
+              @for (d of days; track d) {
+                <option [value]="d" [selected]="d === dueDay()">Dia {{ d }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <p class="hint" style="margin: -8px 0 16px; font-size: 0.84rem; color: var(--muted)">
+          Compras a partir do dia {{ bestDay() }} já vão para a fatura do mês seguinte.
+        </p>
+      }
+
+      <fieldset class="field" style="border: 0; padding: 0; margin: 0 0 16px">
+        <legend class="label" style="margin-bottom: 8px">Cor</legend>
+        <div class="swatches">
+          @for (s of swatches; track s) {
+            <button type="button" [style.background]="theme.paint(s)" [attr.aria-pressed]="color() === s" [attr.aria-label]="'Cor ' + s" (click)="color.set(s)"></button>
+          }
+        </div>
+      </fieldset>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-dark">Salvar</button>
+        <button type="button" class="btn btn-ghost" (click)="close()">Cancelar</button>
+      </div>
+      @if (editing()) {
+        <button type="button" class="btn btn-danger btn-block" (click)="remove()"><app-icon name="trash" [size]="18" /> Remover cartão</button>
+      }
+    </form>
+  } @else {
+    <div class="add-row">
+      <button type="button" class="btn btn-primary" (click)="openNew()"><app-icon name="plus" [size]="18" /> Novo cartão</button>
+    </div>
+  }
+
+  <section class="section">
+    @if (active().length) {
+      <ul class="rows">
+        @for (c of active(); track c.id) {
+          <li>
+            <button type="button" class="row list-btn" (click)="openEdit(c)">
+              <span class="cat-dot" [style.background]="theme.paint(c.color)" style="color: #fff" aria-hidden="true"><app-icon name="card" [size]="20" /></span>
+              <span class="lb-info">
+                <strong>{{ c.name }}</strong>
+                <span>
+                  {{ c.hasCredit && c.hasDebit ? 'Crédito e débito' : c.hasCredit ? 'Crédito' : 'Débito' }}
+                  @if (c.hasCredit) {
+                    · fecha dia {{ c.closingDay }}, vence dia {{ c.dueDay }}
+                  }
+                </span>
+              </span>
+              @if (c.hasCredit) {
+                <span class="num amt">{{ c.creditLimit | brl }}</span>
+              }
+              <app-icon name="chevron-right" [size]="18" />
+            </button>
+          </li>
+        }
+      </ul>
+    } @else if (!editingId()) {
+      <p class="muted">Nenhum cartão ainda. Cadastre para separar quanto você gasta em cada um, no débito e no crédito.</p>
+    }
+  </section>
+
+  @if (archived().length) {
+    <section class="section archived">
+      <div class="section-title"><h2>Arquivados</h2></div>
+      <ul class="rows">
+        @for (c of archived(); track c.id) {
+          <li class="row">
+            <span class="lb-info"><strong>{{ c.name }}</strong><span>Some das escolhas, mas continua nos relatórios antigos.</span></span>
+            <button type="button" class="btn btn-ghost" (click)="restore(c)"><app-icon name="restore" [size]="18" /> Reativar</button>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>

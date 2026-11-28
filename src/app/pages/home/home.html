@@ -1,0 +1,201 @@
+<div class="page">
+  <header class="head">
+    <app-month-switcher />
+    <a class="icon-btn gear" routerLink="/ajustes" aria-label="Ajustes"><app-icon name="settings" /></a>
+  </header>
+
+  @if (isNew()) {
+    <section class="welcome">
+      <span class="stick" aria-hidden="true"></span>
+      <h1>Vamos organizar seu dinheiro</h1>
+      <p>Três passos e o app já mostra para onde vai cada real do seu mês.</p>
+      <ol class="steps">
+        <li>
+          <a routerLink="/ajustes/rendas">
+            <strong>Cadastre sua renda</strong>
+            <span>Salário fixo e qualquer dinheiro extra.</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/ajustes/cartoes">
+            <strong>Cadastre seus cartões</strong>
+            <span>Limite, fechamento e vencimento da fatura.</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/novo">
+            <strong>Lance o primeiro gasto</strong>
+            <span>Valor, categoria e como pagou.</span>
+          </a>
+        </li>
+      </ol>
+    </section>
+  } @else {
+    <!-- A barra de manteiga: a parte amarela é o que ainda sobra da renda. -->
+    <section class="butter" [class.over]="summary().balance < 0" aria-labelledby="sobra">
+      <div class="melt" [style.width.%]="remainingPct()" aria-hidden="true"></div>
+      <div class="butter-body">
+        @if (summary().income > 0) {
+          <p class="lead" id="sobra">{{ summary().balance < 0 ? 'Passou da renda em' : 'Sobra em ' + monthName() }}</p>
+          <p class="big display-num">{{ (summary().balance < 0 ? -summary().balance : summary().balance) | brl }}</p>
+          <p class="of">
+            {{ summary().cashOutPctOfIncome | pct }} da renda de {{ summary().income | brl }} já saiu
+          </p>
+        } @else {
+          <p class="lead" id="sobra">Saídas em {{ monthName() }}</p>
+          <p class="big display-num">{{ summary().cashOut.total | brl }}</p>
+          <p class="of">
+            <a routerLink="/ajustes/rendas">Cadastre sua renda</a> para ver quanto sobra e o % de cada gasto.
+          </p>
+        }
+        <dl class="stats">
+          <div>
+            <dt>Renda</dt>
+            <dd class="num">{{ summary().income | brl }}</dd>
+          </div>
+          <div>
+            <dt>Saídas</dt>
+            <dd class="num">{{ summary().cashOut.total | brl }}</dd>
+          </div>
+          <div>
+            <dt>Gastei</dt>
+            <dd class="num">{{ summary().spent | brl }}</dd>
+          </div>
+        </dl>
+        <p class="explain">
+          Saídas = Pix, dinheiro e débito do mês + faturas que vencem no mês. Gastei = o que você comprou no mês (cada
+          parcela no seu mês).
+        </p>
+      </div>
+    </section>
+
+    @if (alerts().length) {
+      <section class="section alerts" aria-label="Avisos de metas">
+        @for (a of alerts(); track a.text) {
+          <p class="alert" [class.over]="a.level === 'estourou'">
+            <app-icon name="alert" [size]="18" />
+            <span>
+              <strong>{{ a.level === 'estourou' ? 'Meta estourada' : 'Perto do limite' }}.</strong> {{ a.text }}
+            </span>
+          </p>
+        }
+      </section>
+    }
+
+    <div class="grid">
+      <section class="section where">
+        <div class="section-title">
+          <h2>Para onde foi</h2>
+          <a routerLink="/relatorio">Relatório completo</a>
+        </div>
+        @if (summary().spent > 0) {
+          <div class="where-body">
+            <app-donut [segments]="segments()" centerLabel="Gastei" [centerSub]="'em ' + monthName()" />
+            <ul class="rows cat-list">
+              @for (c of topCategories(); track c.categoryId) {
+                <li class="row">
+                  <span class="cat-dot" [style.background]="tint(theme.paint(c.cat.color), 22)" aria-hidden="true">{{ c.cat.icon }}</span>
+                  <span class="cl-info">
+                    <span class="cl-name">
+                      <i class="sw" [style.background]="theme.paint(c.cat.color)" aria-hidden="true"></i>{{ c.cat.name }}
+                    </span>
+                    <span class="cl-sub">
+                      @if (c.pctOfIncome !== null) {
+                        {{ c.pctOfIncome | pct }} da renda
+                      } @else {
+                        {{ c.pctOfSpent | pct }} dos gastos
+                      }
+                    </span>
+                  </span>
+                  <span class="cl-right">
+                    <strong class="num">{{ c.amount | brl }}</strong>
+                    @if (c.vsPrev !== null && c.vsPrev > -0.5 && c.vsPrev < 0.5) {
+                      <span class="badge" [attr.aria-label]="'igual a ' + prevName()">igual</span>
+                    } @else if (c.vsPrev !== null) {
+                      <span class="badge" [class.up]="c.vsPrev > 0" [class.down]="c.vsPrev < 0" [attr.aria-label]="(c.vsPrev > 0 ? 'subiu ' : 'caiu ') + (c.vsPrev | pct) + ' em relação a ' + prevName()">
+                        <app-icon [name]="c.vsPrev > 0 ? 'arrow-up' : 'arrow-down'" [size]="12" [stroke]="3" />
+                        {{ (c.vsPrev < 0 ? -c.vsPrev : c.vsPrev) | pct }}
+                      </span>
+                    } @else if (comparison().prevSpent > 0) {
+                      <span class="badge">novo</span>
+                    }
+                  </span>
+                </li>
+              }
+            </ul>
+          </div>
+          @if (comparison().prevSpent > 0) {
+            <p class="foot muted">Setas comparam com {{ prevName() }}.</p>
+          }
+        } @else {
+          <div class="empty small">
+            <p>Nenhum gasto em {{ monthName() }} ainda.</p>
+            <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />Lançar gasto</a>
+          </div>
+        }
+      </section>
+
+      <div class="side">
+        @if (cardsView().length) {
+          <section class="section">
+            <div class="section-title">
+              <h2>Cartões</h2>
+              <a routerLink="/cartoes">Ver faturas</a>
+            </div>
+            <ul class="rows">
+              @for (u of cardsView(); track u.card.id) {
+                <li class="card-row">
+                  <div class="cr-top">
+                    <span class="cr-name"><i class="chip-sw" [style.background]="theme.paint(u.card.color)" aria-hidden="true"></i>{{ u.card.name }}</span>
+                    <span class="num muted">{{ u.pct | pct }} do limite</span>
+                  </div>
+                  <app-progress [pct]="u.pct" [tint]="theme.paint(u.card.color)" [label]="'Limite usado do ' + u.card.name" />
+                  <p class="cr-sub">
+                    @if (u.current; as inv) {
+                      Fatura de {{ nameOf(inv.month) }}: <strong class="num">{{ inv.amount | brl }}</strong>, vence
+                      {{ shortDate(inv.due) }}
+                    } @else {
+                      Nenhuma fatura em aberto. Disponível <strong class="num">{{ u.available | brl }}</strong>
+                    }
+                  </p>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+
+        <section class="section">
+          <div class="section-title">
+            <h2>Últimos gastos</h2>
+            <a routerLink="/gastos">Ver todos</a>
+          </div>
+          @if (recent().length) {
+            <ul class="rows">
+              @for (p of recent(); track p.expense.id) {
+                <li>
+                  <a class="row recent" [routerLink]="['/gastos', p.expense.id]">
+                    <span class="cat-dot" [style.background]="tint(theme.paint(category(p.expense.categoryId).color), 22)" aria-hidden="true">{{ category(p.expense.categoryId).icon }}</span>
+                    <span class="cl-info">
+                      <span class="cl-name">{{ p.expense.description || category(p.expense.categoryId).name }}</span>
+                      <span class="cl-sub">{{ shortDate(p.expense.date) }} · {{ methodLabel[p.expense.method] }}{{ p.count > 1 ? ' · ' + p.count + 'x' : '' }}</span>
+                    </span>
+                    <strong class="num">{{ p.expense.amount | brl }}</strong>
+                  </a>
+                </li>
+              }
+            </ul>
+          } @else {
+            <p class="muted">Os gastos que você lançar aparecem aqui.</p>
+          }
+        </section>
+      </div>
+    </div>
+  }
+
+  @if (state.storeKind() === 'local') {
+    <a class="local" routerLink="/ajustes/backup">
+      <app-icon name="cloud-off" [size]="18" />
+      <span>Seus dados estão só neste aparelho. Toque para fazer backup ou ver como guardar na nuvem.</span>
+    </a>
+  }
+</div>

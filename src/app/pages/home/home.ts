@@ -1,0 +1,115 @@
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { FinanceStateService } from '../../core/data/finance-state.service';
+import { monthName, shortDate, todayISO } from '../../core/dates';
+import { cardUsage } from '../../core/finance/cards';
+import { compareMonth } from '../../core/finance/compare';
+import { goalStatus } from '../../core/finance/goals';
+import { monthSummary } from '../../core/finance/summary';
+import { pctOf } from '../../core/money';
+import { MonthService } from '../../core/month.service';
+import { ThemeService } from '../../core/theme.service';
+import { byId, METHOD_LABEL, tint, UNKNOWN_CATEGORY } from '../../core/view';
+import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
+import { Icon } from '../../ui/icon';
+import { BrlPipe, PctPipe } from '../../ui/money.pipe';
+import { MonthSwitcher } from '../../ui/month-switcher';
+import { ProgressBar } from '../../ui/progress-bar';
+
+const TOP = 5;
+
+@Component({
+  selector: 'app-home',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar],
+  templateUrl: './home.html',
+  styleUrl: './home.scss',
+})
+export class HomePage {
+  protected state = inject(FinanceStateService);
+  protected ms = inject(MonthService);
+  protected theme = inject(ThemeService);
+  protected readonly tint = tint;
+  protected readonly shortDate = shortDate;
+  protected readonly nameOf = monthName;
+  protected readonly methodLabel = METHOD_LABEL;
+
+  protected readonly cats = computed(() => byId(this.state.categories()));
+  protected readonly summary = computed(() => monthSummary(this.state.data(), this.ms.month(), this.state.parcels()));
+  protected readonly comparison = computed(() =>
+    compareMonth(this.state.data(), this.ms.month(), this.state.parcels()),
+  );
+  protected readonly prevName = computed(() => monthName(this.comparison().prevMonth));
+  protected readonly monthName = computed(() => monthName(this.ms.month()));
+
+  protected readonly isNew = computed(() => this.state.expenses().length === 0 && this.state.incomes().length === 0);
+
+  /** Quanto da renda ainda sobra (a "barra de manteiga"). */
+  protected readonly remainingPct = computed(() => {
+    const s = this.summary();
+    const p = pctOf(s.balance, s.income);
+    return p === null ? 0 : Math.max(0, Math.min(100, p));
+  });
+
+  protected readonly segments = computed<DonutSegment[]>(() => {
+    const list = this.summary().byCategory;
+    const top = list.slice(0, TOP).map((c) => {
+      const cat = this.category(c.categoryId);
+      return { id: c.categoryId, label: cat.name, value: c.amount, color: this.theme.paint(cat.color) };
+    });
+    const rest = list.slice(TOP).reduce((s, c) => s + c.amount, 0);
+    if (rest > 0) top.push({ id: 'demais', label: 'Demais', value: rest, color: 'var(--line-strong)' });
+    return top;
+  });
+
+  protected readonly topCategories = computed(() => {
+    const comp = new Map(this.comparison().categories.map((c) => [c.categoryId, c]));
+    return this.summary()
+      .byCategory.slice(0, TOP)
+      .map((c) => ({ ...c, cat: this.category(c.categoryId), vsPrev: comp.get(c.categoryId)?.vsPrev ?? null }));
+  });
+
+  protected readonly cardsView = computed(() => {
+    const today = todayISO();
+    return this.state
+      .activeCards()
+      .filter((c) => c.hasCredit)
+      .map((c) => cardUsage(c, this.state.parcels(), today));
+  });
+
+  protected readonly goals = computed(() => {
+    const usages = new Map(this.cardsView().map((u) => [u.card.id, u]));
+    return goalStatus(this.state.data(), this.summary(), usages);
+  });
+
+  protected readonly alerts = computed(() => {
+    const g = this.goals();
+    const out: { text: string; level: 'alerta' | 'estourou' }[] = [];
+    for (const c of g.categories) {
+      if (c.level === 'ok') continue;
+      const name = this.category(c.categoryId).name;
+      out.push({
+        level: c.level,
+        text:
+          c.level === 'estourou'
+            ? `${name} passou do teto: ${Math.round(c.pct ?? 0)}% da meta.`
+            : `${name} já usou ${Math.round(c.pct ?? 0)}% da meta do mês.`,
+      });
+    }
+    for (const c of g.cards) {
+      if (c.level === 'ok') continue;
+      const name = this.state.cards().find((x) => x.id === c.cardId)?.name ?? 'Cartão';
+      out.push({
+        level: c.level,
+        text: `${name} está com ${Math.round(c.usedPct)}% do limite usado (meta: até ${c.maxPct}%).`,
+      });
+    }
+    return out;
+  });
+
+  protected readonly recent = computed(() => this.summary().parcels.filter((p) => p.index === 0).slice(0, 5));
+
+  protected category(id: string) {
+    return this.cats().get(id) ?? UNKNOWN_CATEGORY;
+  }
+}
