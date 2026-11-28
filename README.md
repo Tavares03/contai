@@ -1,118 +1,97 @@
-# Contaí — controle financeiro
+<p align="center">
+  <img src="public/icons/icon-192x192.png" alt="Pipo, o mascote do Contaí" width="96" height="96">
+</p>
 
-App pessoal para lançar os gastos do dia a dia e entender, no fim do mês, para onde foi o dinheiro: quanto % da renda foi para cada categoria, quanto foi em cada cartão (débito e crédito), como o mês se compara aos anteriores e se as metas foram cumpridas. Feito primeiro para o celular, instalável na tela inicial e funciona sem internet.
+<h1 align="center">Contaí</h1>
 
-Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro: ele fica feliz quando sobra dinheiro, tranquilo quando o mês anda normal, apreensivo quando a renda está acabando ou uma meta passou de 80%, bravo quando uma meta estoura ou as saídas passam da renda, e com saudade quando você fica 2 dias sem lançar nada. Em **Ajustes → Pipo** dá para vestir ele com até quatro acessórios ao mesmo tempo (cabeça, olhos, pescoço e extra).
+<p align="center">
+  Controle financeiro pessoal, feito para o celular.<br>
+  <a href="https://tavares03.github.io/contai/"><strong>tavares03.github.io/contai</strong></a>
+</p>
 
-Feito com **Angular 22 + TypeScript**. Os dados ficam no **Firebase** (nuvem, gratuito) ou, enquanto ele não estiver configurado, só no aparelho.
+<p align="center">
+  <a href="https://github.com/Tavares03/contai/actions/workflows/deploy.yml"><img src="https://github.com/Tavares03/contai/actions/workflows/deploy.yml/badge.svg" alt="Publicação"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT-F7E08A" alt="Licença MIT"></a>
+</p>
 
----
+Lance os gastos do dia a dia e veja, no fim do mês, para onde foi o dinheiro: quanto da renda foi para cada categoria, quanto passou por cada cartão, como o mês se compara aos anteriores e se as metas foram cumpridas.
 
-## Rodar no computador
+Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro. Ele fica feliz quando sobra dinheiro, apreensivo quando a renda está acabando, bravo quando uma meta estoura e com saudade quando você passa dias sem lançar nada.
 
-Precisa do Node 22.22 ou mais novo.
+## Funcionalidades
 
-```bash
-npm install
-npm start
-```
-
-Abra http://localhost:4200. Enquanto o Firebase não estiver configurado, o app roda em **modo local** (dados no navegador deste aparelho).
-
-Testes da lógica financeira e dos dados:
-
-```bash
-npx ng test --watch=false
-```
-
----
-
-## Guardar os dados na nuvem (Firebase) — ~10 minutos
-
-Faça isso **antes** de começar a usar de verdade. Se você já lançou dados no modo local, vá em **Ajustes → Backup → Baixar backup** primeiro; depois de entrar na conta, use **Importar backup**.
-
-1. Entre em <https://console.firebase.google.com> com sua conta Google e clique em **Adicionar projeto** (pode desativar o Google Analytics).
-2. **Authentication** → **Vamos começar** → aba **Método de login** → ative **Google** e **E-mail/senha**.
-3. **Firestore Database** → **Criar banco de dados** → modo de **produção** → local `southamerica-east1 (São Paulo)`.
-4. Ainda no Firestore, aba **Regras**: apague o que estiver lá, cole o conteúdo do arquivo [`firestore.rules`](firestore.rules) e clique em **Publicar**. É essa regra que garante que só a sua conta lê os seus dados.
-5. Engrenagem ⚙️ → **Configurações do projeto** → em **Seus apps**, clique no ícone **`</>`** (Web), dê um nome e registre. Copie o objeto `firebaseConfig` que aparece.
-6. Cole em [`src/environments/firebase.config.ts`](src/environments/firebase.config.ts), trocando o `null`:
-
-   ```ts
-   export const firebaseConfig: FirebaseOptions | null = {
-     apiKey: '...',
-     authDomain: 'seu-projeto.firebaseapp.com',
-     projectId: 'seu-projeto',
-     storageBucket: 'seu-projeto.firebasestorage.app',
-     messagingSenderId: '...',
-     appId: '...',
-   };
-   ```
-
-   Esses valores **não são segredo** (podem ficar no GitHub). Quem protege os dados são as regras do passo 4 e o login.
-
-7. **Authentication** → **Configurações** → **Domínios autorizados** → **Adicionar domínio** → `SEU-USUARIO.github.io`.
-
-Pronto: o app passa a pedir login. Os dados ficam na nuvem **e** no aparelho — funciona sem internet e sincroniza quando a conexão volta. Trocou de celular? Entre com a mesma conta.
-
----
-
-## Publicar de graça no GitHub Pages
-
-1. Crie um repositório no GitHub (por exemplo `financeiro`) e envie o código:
-
-   ```bash
-   git init
-   git add .
-   git commit -m "Controle financeiro"
-   git branch -M main
-   git remote add origin https://github.com/SEU-USUARIO/financeiro.git
-   git push -u origin main
-   ```
-
-2. No repositório: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
-3. Pronto. A cada `push` na `main`, o workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) roda os testes, compila e publica em `https://SEU-USUARIO.github.io/financeiro/`.
+- **Gastos** com categoria, forma de pagamento (Pix, dinheiro, débito ou crédito), cartão e parcelas.
+- **Rendas** fixas, que se repetem todo mês, e avulsas, só no mês em que entraram.
+- **Cartões** com limite, fechamento, vencimento e faturas, incluindo compras parceladas.
+- **Relatório mensal** com % da renda por categoria, formas de pagamento, cartões e comparação com os meses anteriores.
+- **Metas** de teto por categoria, de uso do limite de cada cartão e de quanto guardar da renda.
+- **Pipo**, o mascote que muda de humor conforme o mês e pode ser vestido com acessórios.
+- Instalável na tela inicial, funciona sem internet e tem modo claro e escuro.
+- Dados na nuvem (Firebase) ou só no aparelho, com backup em arquivo.
 
 ## Instalar no celular
 
-- **iPhone (Safari):** abra o endereço → botão **Compartilhar** → **Adicionar à Tela de Início**.
-- **Android (Chrome):** abra o endereço → menu **⋮** → **Instalar app** (ou **Adicionar à tela inicial**).
+- **iPhone:** abra o endereço no **Safari** → **Compartilhar** → **Adicionar à Tela de Início**.
+- **Android:** abra o endereço no **Chrome** → menu **⋮** → **Instalar app**.
 
-Instalado, ele abre em tela cheia como um app e o navegador cuida melhor dos dados guardados no aparelho.
+## Tecnologias
 
----
+- [Angular 22](https://angular.dev) com TypeScript, componentes standalone e signals
+- PWA com service worker (funciona offline)
+- [Firebase](https://firebase.google.com) Authentication e Cloud Firestore, com cache offline
+- Vitest para os testes
+- GitHub Actions e GitHub Pages para a publicação
+
+## Rodar localmente
+
+Requer Node.js 22.22 ou mais novo.
+
+```bash
+npm install
+npm start          # http://localhost:4200
+npm test -- --watch=false
+```
+
+Sem o Firebase configurado, o app roda em **modo local**: os dados ficam só no navegador do aparelho.
+
+## Configurar o Firebase
+
+1. Crie um projeto em <https://console.firebase.google.com>.
+2. Em **Authentication → Método de login**, ative **Google** e **E-mail/senha**.
+3. Crie o **Firestore Database** em modo de produção (região `southamerica-east1`).
+4. Em **Firestore → Regras**, publique o conteúdo de [`firestore.rules`](firestore.rules). Cada pessoa só lê e grava os próprios dados.
+5. Em **Configurações do projeto → Seus apps**, registre um app Web e cole o `firebaseConfig` em [`src/environments/firebase.config.ts`](src/environments/firebase.config.ts). Esses valores não são secretos; a proteção vem das regras e do login.
+6. Em **Authentication → Configurações → Domínios autorizados**, adicione o domínio onde o app está publicado.
+
+Para levar dados do modo local para a nuvem, use **Ajustes → Backup**: baixe o backup antes, entre na conta e importe.
+
+## Publicação
+
+Cada push na `main` roda os testes, compila e publica no GitHub Pages pelo workflow [`deploy.yml`](.github/workflows/deploy.yml). O endereço base do app é ajustado automaticamente, tanto para o endereço do GitHub quanto para um domínio próprio configurado em **Settings → Pages**.
 
 ## Como os números são calculados
 
-- **Gastei** (relatório "no que gastei", % da renda por categoria, comparações): cada gasto conta no mês da compra. Compra **parcelada** conta uma parcela em cada mês — um celular de R$ 3.000 em 12x aparece como R$ 250 por mês.
-- **Saídas do mês** = Pix + dinheiro + débito do mês **+ faturas que vencem no mês**. É assim que o crédito "entra" no mês seguinte.
-- **Sobra** = renda do mês − saídas do mês.
-- **Fatura:** compra feita **no dia do fechamento ou depois** vai para a fatura seguinte. A fatura tem o nome do mês em que vence.
-- **Limite usado:** soma das parcelas ainda não vencidas (a compra parcelada ocupa o limite inteiro e vai liberando a cada fatura). O app considera a fatura paga integralmente no vencimento.
-- **Renda fixa** se repete todo mês; mudar o valor vale **a partir do mês escolhido** (os meses anteriores mantêm o valor antigo). **Renda avulsa** vale só no mês dela.
+- **Gastei:** cada gasto conta no mês da compra. Compras parceladas contam uma parcela por mês.
+- **Saídas do mês:** Pix, dinheiro e débito do mês, mais as faturas que vencem no mês.
+- **Sobra:** renda do mês menos as saídas do mês.
+- **Fatura:** compras feitas no dia do fechamento ou depois vão para a fatura seguinte. A fatura leva o nome do mês em que vence.
+- **Limite usado:** soma das parcelas que ainda não venceram. A fatura é considerada paga integralmente no vencimento.
+- **Renda fixa:** uma mudança de valor vale a partir do mês escolhido; os meses anteriores mantêm o valor antigo.
 - **Comparações:** contra o mês anterior e contra a média dos até 3 meses anteriores que tiveram gastos.
-
-## Backup
-
-**Ajustes → Backup** baixa um arquivo `.json` com tudo. Importar adiciona/atualiza os itens (não duplica).
 
 ## Estrutura do código
 
 ```
 src/app/
   core/
-    finance/        regras de dinheiro (funções puras, com testes)
-      installments  parcelas e faturas
-      incomes       rendas fixas e avulsas
-      summary       resumo do mês (gastei, saídas, sobra, por categoria/forma/cartão)
-      compare       comparações, histórico e frases do relatório
-      cards         limite usado e faturas de cada cartão
-      goals         metas
-    data/           onde os dados ficam
-      local-store   modo local (localStorage)
-      cloud         Firebase (Auth + Firestore), carregado só no modo nuvem
-      finance-state estado do app (signals) e todas as ações
-      backup        exportar/importar
-  pages/            telas (início, gastos, novo gasto, cartões, relatório, ajustes, login)
-  ui/               componentes visuais (gráficos, campo de valor, seletor de mês…)
+    finance/   regras de dinheiro: parcelas, faturas, rendas, resumo, comparações, metas e humor do Pipo
+    data/      armazenamento local, Firebase, estado do app e backup
+  pages/       telas (início, gastos, novo gasto, cartões, relatório, ajustes, login)
+  ui/          componentes visuais (Pipo, gráficos, campo de valor, seletor de mês)
 ```
+
+## Licença
+
+Distribuído sob a licença MIT. Veja [LICENSE](LICENSE).
+
+© 2026 Gabriel Tavares
