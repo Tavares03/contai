@@ -20,6 +20,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Falha logo no início, com uma mensagem clara, se o GitHub Pages não estiver ligado
+      # (Settings → Pages → Source: GitHub Actions).
+      - name: Conferir o GitHub Pages
+        id: pages
+        uses: actions/configure-pages@v6
+
       - uses: actions/setup-node@v5
         with:
           node-version: 22
@@ -31,8 +37,9 @@ jobs:
       - name: Rodar testes
         run: npx ng test --watch=false
 
+      # base_path é "/contai" no endereço do GitHub e "" com domínio próprio (ex.: contai.com.br).
       - name: Compilar
-        run: npx ng build --base-href "/${{ github.event.repository.name }}/"
+        run: npx ng build --base-href "${{ steps.pages.outputs.base_path }}/"
 
       - name: Página 404 (abre o app em qualquer endereço)
         run: cp dist/financeiro/browser/index.html dist/financeiro/browser/404.html
@@ -49,4 +56,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
