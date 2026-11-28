@@ -1,8 +1,8 @@
 @if (showNav()) {
   <nav class="nav" aria-label="Navegação principal">
-    <a class="brand" routerLink="/" aria-label="Manteiga, início">
-      <span class="brand-mark" aria-hidden="true"></span>
-      <span class="brand-name">Manteiga</span>
+    <a class="brand" routerLink="/" aria-label="Contaí, início">
+      <app-logo [size]="30" />
+      <span class="brand-name">Contaí</span>
     </a>
     <div class="nav-items">
       @for (item of left; track item.path) {
@@ -45,7 +45,7 @@
 <main class="main" [class.with-nav]="showNav()">
   @if (loading()) {
     <div class="splash" role="status">
-      <span class="brand-mark big" aria-hidden="true"></span>
+      <app-logo class="pulse" [size]="64" />
       <p>Carregando seus dados…</p>
       @if (state.loadError(); as err) {
         <p class="small neg">{{ err }}</p>

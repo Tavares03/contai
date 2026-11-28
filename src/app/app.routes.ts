@@ -5,7 +5,7 @@ export const routes: Routes = [
   {
     path: 'entrar',
     canActivate: [loginGuard],
-    title: 'Entrar · Manteiga',
+    title: 'Entrar · Contaí',
     loadComponent: () => import('./pages/login/login').then((m) => m.LoginPage),
   },
   {
@@ -14,62 +14,62 @@ export const routes: Routes = [
     children: [
       {
         path: '',
-        title: 'Manteiga',
+        title: 'Contaí',
         loadComponent: () => import('./pages/home/home').then((m) => m.HomePage),
       },
       {
         path: 'gastos',
-        title: 'Gastos · Manteiga',
+        title: 'Gastos · Contaí',
         loadComponent: () => import('./pages/expenses/expenses').then((m) => m.ExpensesPage),
       },
       {
         path: 'novo',
-        title: 'Novo gasto · Manteiga',
+        title: 'Novo gasto · Contaí',
         loadComponent: () => import('./pages/expense-form/expense-form').then((m) => m.ExpenseFormPage),
       },
       {
         path: 'gastos/:id',
-        title: 'Editar gasto · Manteiga',
+        title: 'Editar gasto · Contaí',
         loadComponent: () => import('./pages/expense-form/expense-form').then((m) => m.ExpenseFormPage),
       },
       {
         path: 'cartoes',
-        title: 'Cartões · Manteiga',
+        title: 'Cartões · Contaí',
         loadComponent: () => import('./pages/cards/cards').then((m) => m.CardsPage),
       },
       {
         path: 'relatorio',
-        title: 'Relatório · Manteiga',
+        title: 'Relatório · Contaí',
         loadComponent: () => import('./pages/report/report').then((m) => m.ReportPage),
       },
       {
         path: 'ajustes',
-        title: 'Ajustes · Manteiga',
+        title: 'Ajustes · Contaí',
         loadComponent: () => import('./pages/settings/settings').then((m) => m.SettingsPage),
       },
       {
         path: 'ajustes/rendas',
-        title: 'Rendas · Manteiga',
+        title: 'Rendas · Contaí',
         loadComponent: () => import('./pages/settings/incomes').then((m) => m.IncomesPage),
       },
       {
         path: 'ajustes/cartoes',
-        title: 'Meus cartões · Manteiga',
+        title: 'Meus cartões · Contaí',
         loadComponent: () => import('./pages/settings/cards-settings').then((m) => m.CardsSettingsPage),
       },
       {
         path: 'ajustes/categorias',
-        title: 'Categorias · Manteiga',
+        title: 'Categorias · Contaí',
         loadComponent: () => import('./pages/settings/categories').then((m) => m.CategoriesPage),
       },
       {
         path: 'ajustes/metas',
-        title: 'Metas · Manteiga',
+        title: 'Metas · Contaí',
         loadComponent: () => import('./pages/settings/goals').then((m) => m.GoalsPage),
       },
       {
         path: 'ajustes/backup',
-        title: 'Backup · Manteiga',
+        title: 'Backup · Contaí',
         loadComponent: () => import('./pages/settings/backup').then((m) => m.BackupPage),
       },
     ],

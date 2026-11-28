@@ -7,7 +7,7 @@ import { ToastService } from '../../core/toast.service';
 import { Icon } from '../../ui/icon';
 import { PageHead } from '../../ui/page-head';
 
-const LAST_EXPORT = 'manteiga.lastExport';
+const LAST_EXPORT = 'contai.lastExport';
 
 @Component({
   selector: 'app-backup',
@@ -120,7 +120,7 @@ export class BackupPage {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `manteiga-backup-${todayISO()}.json`;
+    a.download = `contai-backup-${todayISO()}.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();

@@ -12,6 +12,7 @@ import { ThemeService } from '../../core/theme.service';
 import { byId, METHOD_LABEL, tint, UNKNOWN_CATEGORY } from '../../core/view';
 import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
 import { Icon } from '../../ui/icon';
+import { Logo } from '../../ui/logo';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { ProgressBar } from '../../ui/progress-bar';
@@ -21,7 +22,7 @@ const TOP = 5;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar],
+  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Logo],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })

@@ -12,7 +12,7 @@ import { METHOD_ICON, tint } from '../../core/view';
 import { Icon } from '../../ui/icon';
 import { MoneyInput } from '../../ui/money-input';
 
-const LAST_KEY = 'manteiga.lastPayment';
+const LAST_KEY = 'contai.lastPayment';
 
 @Component({
   selector: 'app-expense-form',

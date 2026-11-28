@@ -10,7 +10,7 @@ export class LocalStore implements Store {
 
   constructor(
     private storage: Storage = localStorage,
-    private prefix = 'manteiga.v1.',
+    private prefix = 'contai.v1.',
   ) {
     if (typeof window !== 'undefined' && storage === globalThis.localStorage) {
       // Outra aba gravou: atualiza esta.

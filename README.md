@@ -1,4 +1,4 @@
-# Manteiga — controle financeiro
+# Contaí — controle financeiro
 
 App pessoal para lançar os gastos do dia a dia e entender, no fim do mês, para onde foi o dinheiro: quanto % da renda foi para cada categoria, quanto foi em cada cartão (débito e crédito), como o mês se compara aos anteriores e se as metas foram cumpridas. Feito primeiro para o celular, instalável na tela inicial e funciona sem internet.
 

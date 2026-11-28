@@ -30,7 +30,7 @@ export function parseBackupText(text: string): BackupFile {
 
 export function validateBackup(json: unknown): BackupFile {
   if (!isObj(json) || json['app'] !== 'controle-financeiro' || json['version'] !== 1 || !isObj(json['data'])) {
-    throw new Error('Esse arquivo não é um backup do Manteiga.');
+    throw new Error('Esse arquivo não é um backup do Contaí.');
   }
   const d = json['data'];
   const lists = { categories: 'categorias', cards: 'cartões', expenses: 'gastos', incomes: 'rendas' } as const;

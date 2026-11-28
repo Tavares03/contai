@@ -7,6 +7,7 @@ import { FinanceStateService } from './core/data/finance-state.service';
 import { ThemeService } from './core/theme.service';
 import { ToastService } from './core/toast.service';
 import { Icon, type IconName } from './ui/icon';
+import { Logo } from './ui/logo';
 
 interface NavItem {
   path: string;
@@ -18,7 +19,7 @@ interface NavItem {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })

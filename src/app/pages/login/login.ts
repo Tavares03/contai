@@ -2,16 +2,17 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/data/auth.service';
 import { Icon } from '../../ui/icon';
+import { Logo } from '../../ui/logo';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon],
+  imports: [Icon, Logo],
   template: `
     <div class="login">
       <section class="hero">
-        <span class="stick" aria-hidden="true"></span>
-        <h1>Manteiga</h1>
+        <app-logo [size]="52" />
+        <h1>Contaí</h1>
         <p>Seus gastos, rendas e cartões guardados com segurança na sua conta.</p>
       </section>
 
@@ -73,13 +74,6 @@ import { Icon } from '../../ui/icon';
         font-size: 2.4rem;
         margin: 14px 0 6px;
       }
-    }
-    .stick {
-      display: block;
-      width: 64px;
-      height: 40px;
-      border-radius: 10px;
-      background: linear-gradient(180deg, #fff6d1 0 60%, var(--butter-deep) 60%);
     }
     .g {
       display: grid;

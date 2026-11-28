@@ -2,7 +2,7 @@ import { computed, Injectable, signal } from '@angular/core';
 import { DARK_SWATCH } from './data/defaults';
 
 export type ThemePref = 'auto' | 'light' | 'dark';
-const KEY = 'manteiga.theme';
+const KEY = 'contai.theme';
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
