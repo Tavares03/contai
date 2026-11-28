@@ -171,16 +171,16 @@
     font-size: 0.9rem;
     font-weight: 500;
   }
-  .pulse {
-    animation: pulse 1.4s ease-in-out infinite;
+  .splash-pipo {
+    width: 128px;
   }
 }
 
-@keyframes pulse {
-  50% {
-    transform: scale(0.92);
-    opacity: 0.7;
-  }
+/* Pipo pequeno na marca do menu lateral */
+.brand-pipo {
+  width: 32px;
+  border-radius: 9px;
+  overflow: hidden;
 }
 
 /* ---------- Avisos ---------- */

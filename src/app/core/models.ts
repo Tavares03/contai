@@ -76,6 +76,16 @@ export interface Goals {
   savingsPct: number | null;
 }
 
+/** Acessórios escolhidos para o Pipo (mascote). */
+export interface PipoLook {
+  head: 'nenhum' | 'gorro' | 'chapeu' | 'bone' | 'coroa';
+  eyes: 'nenhum' | 'oculos' | 'escuros';
+  neck: 'nenhum' | 'gravata' | 'cachecol' | 'medalha';
+  extra: 'nenhum' | 'maleta' | 'mochila' | 'confete';
+}
+
+export const DEFAULT_LOOK: PipoLook = { head: 'nenhum', eyes: 'nenhum', neck: 'nenhum', extra: 'nenhum' };
+
 export interface FinanceData {
   categories: Category[];
   cards: Card[];

@@ -2,6 +2,8 @@
 
 App pessoal para lançar os gastos do dia a dia e entender, no fim do mês, para onde foi o dinheiro: quanto % da renda foi para cada categoria, quanto foi em cada cartão (débito e crédito), como o mês se compara aos anteriores e se as metas foram cumpridas. Feito primeiro para o celular, instalável na tela inicial e funciona sem internet.
 
+Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro: ele fica feliz quando sobra dinheiro, tranquilo quando o mês anda normal, apreensivo quando a renda está acabando ou uma meta passou de 80%, bravo quando uma meta estoura ou as saídas passam da renda, e com saudade quando você fica 2 dias sem lançar nada. Em **Ajustes → Pipo** dá para vestir ele com até quatro acessórios ao mesmo tempo (cabeça, olhos, pescoço e extra).
+
 Feito com **Angular 22 + TypeScript**. Os dados ficam no **Firebase** (nuvem, gratuito) ou, enquanto ele não estiver configurado, só no aparelho.
 
 ---

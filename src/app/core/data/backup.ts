@@ -1,4 +1,4 @@
-import { PAYMENT_METHODS, type Card, type Category, type Expense, type Goals, type Income } from '../models';
+import { DEFAULT_LOOK, PAYMENT_METHODS, type Card, type Category, type Expense, type Goals, type Income, type PipoLook } from '../models';
 import { DEFAULT_GOALS } from './defaults';
 
 export interface BackupFile {
@@ -11,6 +11,7 @@ export interface BackupFile {
     expenses: Expense[];
     incomes: Income[];
     goals: Goals;
+    mascot?: PipoLook;
   };
 }
 
@@ -65,6 +66,7 @@ export function validateBackup(json: unknown): BackupFile {
       expenses: d['expenses'] as Expense[],
       incomes: d['incomes'] as Income[],
       goals,
+      mascot: isObj(d['mascot']) ? { ...DEFAULT_LOOK, ...(d['mascot'] as Partial<PipoLook>) } : undefined,
     },
   };
 }

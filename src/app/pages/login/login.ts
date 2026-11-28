@@ -2,16 +2,16 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/data/auth.service';
 import { Icon } from '../../ui/icon';
-import { Logo } from '../../ui/logo';
+import { Pipo } from '../../ui/pipo/pipo';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, Logo],
+  imports: [Icon, Pipo],
   template: `
     <div class="login">
       <section class="hero">
-        <app-logo [size]="52" />
+        <app-pipo class="login-pipo" mood="feliz" />
         <h1>Contaí</h1>
         <p>Seus gastos, rendas e cartões guardados com segurança na sua conta.</p>
       </section>
@@ -63,6 +63,10 @@ import { Logo } from '../../ui/logo';
       max-width: 460px;
       margin: 0 auto;
       padding: calc(var(--safe-top) + 24px) 16px calc(var(--safe-bottom) + 24px);
+    }
+    .login-pipo {
+      width: 120px;
+      margin: -8px 0 -4px;
     }
     .hero {
       padding: 28px 22px;

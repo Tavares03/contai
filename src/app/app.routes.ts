@@ -48,6 +48,11 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/settings/settings').then((m) => m.SettingsPage),
       },
       {
+        path: 'ajustes/pipo',
+        title: 'Pipo · Contaí',
+        loadComponent: () => import('./pages/settings/pipo-settings').then((m) => m.PipoSettingsPage),
+      },
+      {
         path: 'ajustes/rendas',
         title: 'Rendas · Contaí',
         loadComponent: () => import('./pages/settings/incomes').then((m) => m.IncomesPage),

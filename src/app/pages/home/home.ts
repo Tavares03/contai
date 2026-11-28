@@ -12,7 +12,8 @@ import { ThemeService } from '../../core/theme.service';
 import { byId, METHOD_LABEL, tint, UNKNOWN_CATEGORY } from '../../core/view';
 import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
 import { Icon } from '../../ui/icon';
-import { Logo } from '../../ui/logo';
+import { Pipo } from '../../ui/pipo/pipo';
+import { MascotService } from '../../core/mascot.service';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { ProgressBar } from '../../ui/progress-bar';
@@ -22,7 +23,7 @@ const TOP = 5;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Logo],
+  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Pipo],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -30,6 +31,7 @@ export class HomePage {
   protected state = inject(FinanceStateService);
   protected ms = inject(MonthService);
   protected theme = inject(ThemeService);
+  protected mascot = inject(MascotService);
   protected readonly tint = tint;
   protected readonly shortDate = shortDate;
   protected readonly nameOf = monthName;

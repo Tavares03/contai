@@ -4,9 +4,13 @@
     <a class="icon-btn gear" routerLink="/ajustes" aria-label="Ajustes"><app-icon name="settings" /></a>
   </header>
 
+  <a class="pipo-row" routerLink="/ajustes/pipo" [attr.aria-label]="'Pipo diz: ' + mascot.message()">
+    <app-pipo class="pipo-home" [mood]="mascot.mood()" [look]="state.look()" />
+    <p class="bubble">{{ mascot.message() }}</p>
+  </a>
+
   @if (isNew()) {
     <section class="welcome">
-      <app-logo [size]="52" />
       <h1>Vamos organizar seu dinheiro</h1>
       <p>Três passos e o app já mostra para onde vai cada real do seu mês.</p>
       <ol class="steps">

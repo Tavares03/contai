@@ -7,7 +7,8 @@ import { FinanceStateService } from './core/data/finance-state.service';
 import { ThemeService } from './core/theme.service';
 import { ToastService } from './core/toast.service';
 import { Icon, type IconName } from './ui/icon';
-import { Logo } from './ui/logo';
+import { Pipo } from './ui/pipo/pipo';
+import { MascotService } from './core/mascot.service';
 
 interface NavItem {
   path: string;
@@ -19,7 +20,7 @@ interface NavItem {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Logo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Pipo],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -30,6 +31,8 @@ export class App {
   protected readonly toast = inject(ToastService);
   // Inicializa o tema (escuta o modo escuro do sistema).
   protected readonly theme = inject(ThemeService);
+  // Humor do Pipo (também atualiza o ícone da aba).
+  protected readonly mascot = inject(MascotService);
 
   protected readonly left: NavItem[] = [
     { path: '/', label: 'Início', icon: 'home', exact: true },

@@ -9,14 +9,25 @@ import { ToastService } from '../../core/toast.service';
 import { Icon, type IconName } from '../../ui/icon';
 import { BrlPipe } from '../../ui/money.pipe';
 import { PageHead } from '../../ui/page-head';
+import { Pipo } from '../../ui/pipo/pipo';
+import { MascotService } from '../../core/mascot.service';
 
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, RouterLink, Icon],
+  imports: [PageHead, RouterLink, Icon, Pipo],
   template: `
     <div class="page narrow">
       <app-page-head title="Ajustes" />
+
+      <a routerLink="/ajustes/pipo" class="pipo-card">
+        <app-pipo class="pipo-mini" [mood]="mascot.mood()" [look]="state.look()" />
+        <span class="mi-text">
+          <strong>Pipo</strong>
+          <span>Escolha as roupas e veja como ele reage ao seu mês</span>
+        </span>
+        <app-icon name="chevron-right" [size]="18" />
+      </a>
 
       <ul class="menu">
         @for (i of items(); track i.path) {
@@ -75,6 +86,25 @@ import { PageHead } from '../../ui/page-head';
   styles: `
     .narrow {
       max-width: 680px;
+    }
+    .pipo-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 16px;
+      padding: 10px 16px 10px 10px;
+      border-radius: var(--radius-lg);
+      background: var(--butter);
+      color: var(--butter-ink);
+      text-decoration: none;
+      .mi-text span {
+        color: var(--butter-ink);
+        opacity: 0.8;
+      }
+    }
+    .pipo-mini {
+      width: 64px;
+      flex: none;
     }
     .menu {
       list-style: none;
@@ -139,7 +169,8 @@ import { PageHead } from '../../ui/page-head';
 export class SettingsPage {
   protected auth = inject(AuthService);
   protected theme = inject(ThemeService);
-  private state = inject(FinanceStateService);
+  protected state = inject(FinanceStateService);
+  protected mascot = inject(MascotService);
   private router = inject(Router);
   private toast = inject(ToastService);
 

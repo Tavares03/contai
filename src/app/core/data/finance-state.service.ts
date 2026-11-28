@@ -1,6 +1,6 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { allParcels } from '../finance/summary';
-import type { Card, Category, Expense, FinanceData, Goals, Income, IncomeAvulsa, IncomeFixa, Month } from '../models';
+import { DEFAULT_LOOK, type Card, type Category, type Expense, type FinanceData, type Goals, type Income, type IncomeAvulsa, type IncomeFixa, type Month, type PipoLook } from '../models';
 import { ToastService } from '../toast.service';
 import { AuthService } from './auth.service';
 import type { BackupFile } from './backup';
@@ -29,6 +29,9 @@ export class FinanceStateService {
   readonly expenses = signal<Expense[]>([]);
   readonly incomes = signal<Income[]>([]);
   readonly goals = signal<Goals>(DEFAULT_GOALS);
+  readonly look = signal<PipoLook>(DEFAULT_LOOK);
+  /** Quando o último gasto foi lançado (ms), ou null. */
+  readonly lastLoggedAt = computed(() => this.expenses().reduce((m, e) => Math.max(m, e.createdAt || 0), 0) || null);
 
   private loaded = signal<ReadonlySet<CollectionName>>(new Set());
   readonly ready = computed(() => this.loaded().size === COLLECTIONS.length);
@@ -113,6 +116,7 @@ export class FinanceStateService {
     this.expenses.set([]);
     this.incomes.set([]);
     this.goals.set(DEFAULT_GOALS);
+    this.look.set(DEFAULT_LOOK);
   }
 
   private markLoaded(c: CollectionName) {
@@ -151,6 +155,8 @@ export class FinanceStateService {
       case 'settings': {
         const g = (items as Goals[]).find((i) => i.id === 'goals');
         this.goals.set(g ? { ...DEFAULT_GOALS, ...g } : DEFAULT_GOALS);
+        const look = (items as unknown as (PipoLook & { id: string })[]).find((i) => i.id === 'mascot');
+        this.look.set(look ? { ...DEFAULT_LOOK, head: look.head, eyes: look.eyes, neck: look.neck, extra: look.extra } : DEFAULT_LOOK);
         break;
       }
     }
@@ -305,6 +311,12 @@ export class FinanceStateService {
     this.write(this.requireStore().put('settings', { ...goals, id: 'goals' }));
   }
 
+  // ---------- Pipo ----------
+  saveLook(look: PipoLook) {
+    const clean: PipoLook = { head: look.head, eyes: look.eyes, neck: look.neck, extra: look.extra };
+    this.write(this.requireStore().put('settings', { id: 'mascot', ...clean }));
+  }
+
   // ---------- Backup ----------
   exportBackup(): BackupFile {
     return {
@@ -317,6 +329,7 @@ export class FinanceStateService {
         expenses: this.expenses(),
         incomes: this.incomes(),
         goals: this.goals(),
+        mascot: this.look(),
       },
     };
   }
@@ -330,6 +343,7 @@ export class FinanceStateService {
       ...d.expenses.map((item) => ({ c: 'expenses' as const, item })),
       ...d.incomes.map((item) => ({ c: 'incomes' as const, item })),
       { c: 'settings', item: { ...d.goals, id: 'goals' } },
+      ...(d.mascot ? [{ c: 'settings' as const, item: { ...d.mascot, id: 'mascot' } }] : []),
     ];
     this.write(this.requireStore().putMany(entries));
     return entries.length;

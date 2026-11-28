@@ -161,6 +161,25 @@ describe('FinanceStateService', () => {
     expect(state.ready()).toBe(false);
   });
 
+  it('acessórios do Pipo ficam salvos e voltam no backup', () => {
+    const { state, store } = setup();
+    state.saveLook({ head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta' });
+    expect(state.look().head).toBe('coroa');
+    expect(store.puts.at(-1)).toEqual({
+      c: 'settings',
+      item: { id: 'mascot', head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta' },
+    });
+    expect(state.exportBackup().data.mascot?.extra).toBe('maleta');
+  });
+
+  it('lastLoggedAt é o lançamento mais recente', () => {
+    const { state } = setup();
+    expect(state.lastLoggedAt()).toBeNull();
+    state.saveExpense({ description: 'a', amount: 1, date: '2026-11-01', categoryId: 'c', method: 'pix', installments: 1, createdAt: 100 });
+    state.saveExpense({ description: 'b', amount: 1, date: '2026-10-01', categoryId: 'c', method: 'pix', installments: 1, createdAt: 500 });
+    expect(state.lastLoggedAt()).toBe(500);
+  });
+
   it('exportBackup inclui os dados atuais', () => {
     const { state, store } = setup();
     store.emit('categories', DEFAULT_CATEGORIES, true);
