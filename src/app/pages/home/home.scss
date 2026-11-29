@@ -45,20 +45,26 @@
   }
 }
 
-/* ---------- Pipo ---------- */
-.pipo-row {
+/* ---------- Mascote ---------- */
+.mascot-row {
   display: flex;
   align-items: center;
   gap: 10px;
   margin: -6px 0 14px;
-  text-decoration: none;
-  color: inherit;
 }
 
-.pipo-home {
+.mascot-btn {
   flex: none;
-  width: clamp(112px, 32vw, 140px);
   margin: -6px -10px -6px -8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  border-radius: 50%;
+}
+
+.mascot-home {
+  width: clamp(112px, 32vw, 140px);
 }
 
 .bubble {
@@ -72,6 +78,8 @@
   font-weight: 600;
   font-size: 0.95rem;
   line-height: 1.4;
+  color: inherit;
+  text-decoration: none;
 
   &::before {
     content: '';

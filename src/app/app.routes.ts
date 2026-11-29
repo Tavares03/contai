@@ -1,5 +1,6 @@
 import type { Routes } from '@angular/router';
 import { authGuard, loginGuard } from './core/guards';
+import { MASCOT_NAME } from './ui/mascot/mascot-art';
 
 export const routes: Routes = [
   {
@@ -68,10 +69,12 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/settings/settings').then((m) => m.SettingsPage),
       },
       {
-        path: 'ajustes/pipo',
-        title: 'Pipo · Contaí',
-        loadComponent: () => import('./pages/settings/pipo-settings').then((m) => m.PipoSettingsPage),
+        path: 'ajustes/mascote',
+        title: `${MASCOT_NAME} · Contaí`,
+        loadComponent: () => import('./pages/settings/mascot-settings').then((m) => m.MascotSettingsPage),
       },
+      // Endereço antigo, do tempo do Pipo.
+      { path: 'ajustes/pipo', redirectTo: 'ajustes/mascote' },
       {
         path: 'ajustes/rendas',
         title: 'Rendas · Contaí',

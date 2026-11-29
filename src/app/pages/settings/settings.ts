@@ -9,23 +9,24 @@ import { ToastService } from '../../core/toast.service';
 import { Icon, type IconName } from '../../ui/icon';
 import { BrlPipe } from '../../ui/money.pipe';
 import { PageHead } from '../../ui/page-head';
-import { Pipo } from '../../ui/pipo/pipo';
+import { Mascot } from '../../ui/mascot/mascot';
+import { MASCOT_NAME } from '../../ui/mascot/mascot-art';
 import { MascotService } from '../../core/mascot.service';
 import { SpaceSwitch } from '../../ui/space-switch';
 
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, RouterLink, Icon, Pipo, SpaceSwitch],
+  imports: [PageHead, RouterLink, Icon, Mascot, SpaceSwitch],
   template: `
     <div class="page narrow">
       <app-page-head title="Ajustes" />
 
-      <a routerLink="/ajustes/pipo" class="pipo-card">
-        <app-pipo class="pipo-mini" [mood]="mascot.mood()" [look]="state.displayLook()" />
+      <a routerLink="/ajustes/mascote" class="mascot-card">
+        <app-mascot class="mascot-mini" [mood]="mascot.mood()" [look]="state.displayLook()" />
         <span class="mi-text">
-          <strong>Pipo</strong>
-          <span>Escolha as roupas e veja como ele reage ao seu mês</span>
+          <strong>{{ mascotName }}</strong>
+          <span>Escolha o visual e veja como ele reage ao seu mês</span>
         </span>
         <app-icon name="chevron-right" [size]="18" />
       </a>
@@ -117,7 +118,7 @@ import { SpaceSwitch } from '../../ui/space-switch';
     .scope {
       margin: -4px 0 12px;
     }
-    .pipo-card {
+    .mascot-card {
       display: flex;
       align-items: center;
       gap: 14px;
@@ -132,7 +133,7 @@ import { SpaceSwitch } from '../../ui/space-switch';
         opacity: 0.8;
       }
     }
-    .pipo-mini {
+    .mascot-mini {
       width: 64px;
       flex: none;
     }
@@ -201,6 +202,7 @@ export class SettingsPage {
   protected theme = inject(ThemeService);
   protected state = inject(FinanceStateService);
   protected mascot = inject(MascotService);
+  protected readonly mascotName = MASCOT_NAME;
   private router = inject(Router);
   private toast = inject(ToastService);
 

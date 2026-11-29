@@ -3,16 +3,28 @@ import { FinanceStateService } from './data/finance-state.service';
 import { currentMonth, todayISO } from './dates';
 import { cardUsage } from './finance/cards';
 import { goalStatus } from './finance/goals';
-import { pipoMood, type MoodResult } from './finance/mood';
+import { mascotMood, type MoodResult } from './finance/mood';
 import { allParcels, monthSummary } from './finance/summary';
 import { formatPct } from './money';
-import { pipoSvg } from '../ui/pipo/pipo-art';
+import { MASCOT_NAME, mascotSvg } from '../ui/mascot/mascot-art';
+import type { CoinSide } from '../ui/mascot/mascot';
 
-/** No Negócio margens apertadas são normais: o Pipo se preocupa mais tarde. */
+/** No Negócio margens apertadas são normais: o mascote se preocupa mais tarde. */
 const BUSINESS_ALERT_PCT = 95;
 const BUSINESS_HAPPY_PCT = 15;
 
-/** Humor e fala do Pipo, calculados a partir do mês atual. */
+/** Dicas e brincadeiras depois de jogar a moeda para cima. */
+const QUIPS = [
+  'Tlim! Cada centavo conta.',
+  'Guardar um pouquinho todo mês faz a moeda crescer.',
+  'Antes de comprar, pergunta: eu preciso ou eu quero?',
+  'Lançou o gasto de hoje? Eu fico mais feliz.',
+  'Parcelinha pequena também pesa no fim do mês.',
+  'Moeda parada não rende. Que tal uma meta de guardar?',
+  'Me joga de novo que eu adoro!',
+];
+
+/** Humor e fala do mascote, calculados a partir do mês atual. */
 @Injectable({ providedIn: 'root' })
 export class MascotService {
   private state = inject(FinanceStateService);
@@ -35,7 +47,7 @@ export class MascotService {
 
   readonly result = computed<MoodResult>(() => {
     const { summary, goals } = this.context();
-    return pipoMood({
+    return mascotMood({
       summary,
       goals,
       hasData: this.state.spaceExpenses().length > 0 || this.state.spaceIncomes().length > 0,
@@ -55,8 +67,8 @@ export class MascotService {
     const card = (id?: string) => this.state.cards().find((c) => c.id === id)?.name ?? 'O cartão';
     if (r.reason === 'pendentes') {
       return r.count === 1
-        ? 'Tem 1 gasto do extrato esperando categoria. Me ajuda a organizar?'
-        : `Tem ${r.count} gastos do extrato esperando categoria. Me ajuda a organizar?`;
+        ? 'Hmm… tem 1 gasto do extrato sem categoria. Me ajuda a entender?'
+        : `Hmm… tem ${r.count} gastos do extrato sem categoria. Me ajuda a entender?`;
     }
     if (this.state.isBusiness()) {
       const biz = this.businessMessage(r.reason, r.days);
@@ -64,9 +76,9 @@ export class MascotService {
     }
     switch (r.reason) {
       case 'sem-dados':
-        return 'Oi! Eu sou o Pipo. Lance seu primeiro gasto que eu te ajudo a cuidar do mês.';
+        return `Oi! Eu sou o ${MASCOT_NAME}. Lance seu primeiro gasto que eu te ajudo a cuidar do mês.`;
       case 'saldo-negativo':
-        return 'Ih… as saídas do mês passaram da sua renda. Bora segurar os gastos?';
+        return 'Ih… as saídas do mês passaram da sua renda. Fiquei no vermelho. Bora segurar os gastos?';
       case 'meta-estourada':
         return `${cat(r.categoryId)} passou do teto que você definiu para o mês.`;
       case 'cartao-estourado':
@@ -82,7 +94,11 @@ export class MascotService {
       case 'guardar-abaixo':
         return 'Este mês está sobrando menos do que a sua meta de guardar.';
       case 'sem-lancar':
-        return `Faz ${r.days} dias que você não lança nada. Gastou alguma coisa?`;
+        return `Faz ${r.days} dias que você não lança nada e eu peguei no sono. Gastou alguma coisa?`;
+      case 'sobrando-muito': {
+        const left = summary.income ? (summary.balance / summary.income) * 100 : null;
+        return `Tô brilhando! Está sobrando ${formatPct(left)} da sua renda. Que tal guardar uma parte?`;
+      }
       case 'sobrando': {
         const left = summary.income ? (summary.balance / summary.income) * 100 : null;
         return `Mês redondo! Está sobrando ${formatPct(left)} da sua renda.`;
@@ -104,7 +120,11 @@ export class MascotService {
       case 'guardar-abaixo':
         return 'A margem de lucro deste mês está abaixo da sua meta.';
       case 'sem-lancar':
-        return `Faz ${days} dias que nada entra no caixa do app. Vendeu alguma coisa?`;
+        return `Faz ${days} dias que nada entra no caixa do app e eu peguei no sono. Vendeu alguma coisa?`;
+      case 'sobrando-muito': {
+        const margin = summary.income ? (summary.balance / summary.income) * 100 : null;
+        return `Mês de ouro! A margem está em ${formatPct(margin)} das vendas.`;
+      }
       case 'sobrando': {
         const margin = summary.income ? (summary.balance / summary.income) * 100 : null;
         return `Mês lucrativo! A margem está em ${formatPct(margin)} das vendas.`;
@@ -116,17 +136,22 @@ export class MascotService {
     }
   }
 
+  /** Frase depois de jogar a moeda (cara ou coroa). */
+  quip(side: CoinSide): string {
+    return `Deu ${side}! ${QUIPS[Math.floor(Math.random() * QUIPS.length)]}`;
+  }
+
   constructor() {
-    // O ícone da aba do navegador acompanha o humor e os acessórios do Pipo.
+    // O ícone da aba do navegador acompanha o humor e o visual do mascote.
     effect(() => {
       if (typeof document === 'undefined') return;
-      const svg = pipoSvg(this.mood(), this.state.displayLook(), { still: true, crop: 'head', background: '#F7E08A' });
-      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-pipo]');
+      const svg = mascotSvg(this.mood(), this.state.displayLook(), { still: true, crop: 'head', background: '#F7E08A' });
+      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-mascot]');
       if (!link) {
         link = document.createElement('link');
         link.rel = 'icon';
         link.type = 'image/svg+xml';
-        link.dataset['pipo'] = '';
+        link.dataset['mascot'] = '';
         document.head.appendChild(link);
       }
       link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;

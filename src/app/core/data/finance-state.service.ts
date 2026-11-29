@@ -10,6 +10,7 @@ import {
   DEFAULT_LOOK,
   FIRST_BUSINESS_ID,
   goalsIdFor,
+  normalizeLook,
   isRetirada,
   PENDING_CATEGORY_ID,
   PESSOAL,
@@ -31,7 +32,7 @@ import {
   type IncomeFixa,
   type IncomeVenda,
   type Month,
-  type PipoLook,
+  type MascotLook,
   type RecurringExpense,
   type SpaceId,
   type Spaced,
@@ -129,7 +130,7 @@ export class FinanceStateService {
   private readonly storedBusinesses = signal<Business[]>([]);
   /** Formato antigo, de quando havia um negócio só. */
   private readonly legacyBusiness = signal<BusinessSettings>(DEFAULT_BUSINESS);
-  readonly look = signal<PipoLook>(DEFAULT_LOOK);
+  readonly look = signal<MascotLook>(DEFAULT_LOOK);
 
   // ---------- Negócios ----------
   /** Todos os negócios, inclusive arquivados (o antigo entra aqui até ser migrado). */
@@ -188,8 +189,8 @@ export class FinanceStateService {
   readonly rules = computed(() => this.inSpace(this.allRules()));
   readonly goals = computed(() => this.allGoals().get(goalsIdFor(this.space())) ?? defaultGoalsFor(this.space()));
 
-  /** Visual do Pipo na tela: nos negócios ele usa gravata e maleta se esses espaços estiverem vazios. */
-  readonly displayLook = computed<PipoLook>(() => {
+  /** Visual do mascote na tela: nos negócios ele usa gravata e maleta se esses espaços estiverem vazios. */
+  readonly displayLook = computed<MascotLook>(() => {
     const look = this.look();
     if (!this.isBusiness()) return look;
     return {
@@ -466,8 +467,7 @@ export class FinanceStateService {
           }
         }
         this.allGoals.set(goals);
-        const look = list.find((i) => i.id === 'mascot') as unknown as PipoLook | undefined;
-        this.look.set(look ? { ...DEFAULT_LOOK, head: look.head, eyes: look.eyes, neck: look.neck, extra: look.extra } : DEFAULT_LOOK);
+        this.look.set(normalizeLook(list.find((i) => i.id === 'mascot')));
         const b = list.find((i) => i.id === 'business') as unknown as BusinessSettings | undefined;
         this.legacyBusiness.set(b ? { ...DEFAULT_BUSINESS, ...b, id: 'business' } : DEFAULT_BUSINESS);
         break;
@@ -925,10 +925,9 @@ export class FinanceStateService {
     this.write(this.requireStore().put('settings', { ...goals, id: goalsIdFor(this.space()) }));
   }
 
-  // ---------- Pipo ----------
-  saveLook(look: PipoLook) {
-    const clean: PipoLook = { head: look.head, eyes: look.eyes, neck: look.neck, extra: look.extra };
-    this.write(this.requireStore().put('settings', { id: 'mascot', ...clean }));
+  // ---------- Mascote ----------
+  saveLook(look: MascotLook) {
+    this.write(this.requireStore().put('settings', { id: 'mascot', ...normalizeLook(look) }));
   }
 
   // ---------- Backup ----------

@@ -11,7 +11,8 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "start:local": "ng serve --configuration local --port 4301"
+    "start:local": "ng serve --configuration local --port 4301",
+    "icons": "node scripts/gerar-icones.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

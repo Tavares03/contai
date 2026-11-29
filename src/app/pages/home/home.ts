@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { monthName, shortDate, todayISO } from '../../core/dates';
@@ -14,7 +14,8 @@ import { ThemeService } from '../../core/theme.service';
 import { byId, METHOD_LABEL, tint, categoryFrom } from '../../core/view';
 import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
 import { Icon } from '../../ui/icon';
-import { Pipo } from '../../ui/pipo/pipo';
+import { Mascot, type CoinSide } from '../../ui/mascot/mascot';
+import { MASCOT_NAME } from '../../ui/mascot/mascot-art';
 import { MascotService } from '../../core/mascot.service';
 import { MigrationService } from '../../core/migration.service';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
@@ -28,7 +29,7 @@ const TOP = 5;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Pipo, SpaceSwitch, BrandFilter],
+  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Mascot, SpaceSwitch, BrandFilter],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -38,6 +39,10 @@ export class HomePage {
   protected theme = inject(ThemeService);
   protected mascot = inject(MascotService);
   protected migration = inject(MigrationService);
+  protected readonly mascotName = MASCOT_NAME;
+  /** Frase depois de jogar a moeda (some sozinha). */
+  protected readonly quip = signal<string | null>(null);
+  private quipTimer?: ReturnType<typeof setTimeout>;
   protected readonly tint = tint;
   protected readonly shortDate = shortDate;
   protected readonly nameOf = monthName;
@@ -167,5 +172,11 @@ export class HomePage {
 
   protected category(id: string) {
     return categoryFrom(this.cats(), id);
+  }
+
+  protected onFlip(side: CoinSide) {
+    clearTimeout(this.quipTimer);
+    this.quip.set(this.mascot.quip(side));
+    this.quipTimer = setTimeout(() => this.quip.set(null), 5000);
   }
 }

@@ -23,10 +23,14 @@
     </section>
   }
 
-  <a class="pipo-row" routerLink="/ajustes/pipo" [attr.aria-label]="'Pipo diz: ' + mascot.message()">
-    <app-pipo class="pipo-home" [mood]="mascot.mood()" [look]="state.displayLook()" />
-    <p class="bubble">{{ mascot.message() }}</p>
-  </a>
+  <div class="mascot-row">
+    <button type="button" class="mascot-btn" (click)="coin.flip()" [attr.aria-label]="'Jogar o ' + mascotName + ' para cima'">
+      <app-mascot #coin class="mascot-home" [mood]="mascot.mood()" [look]="state.displayLook()" (flipped)="onFlip($event)" />
+    </button>
+    <a class="bubble" routerLink="/ajustes/mascote" [attr.aria-label]="mascotName + ' diz: ' + (quip() ?? mascot.message())" aria-live="polite">
+      {{ quip() ?? mascot.message() }}
+    </a>
+  </div>
 
   @if (pending()) {
     <a class="pending-bar" routerLink="/pendentes">

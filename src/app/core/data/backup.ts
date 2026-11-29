@@ -1,5 +1,5 @@
 import {
-  DEFAULT_LOOK,
+  normalizeLook,
   PAYMENT_METHODS,
   type Business,
   type BusinessSettings,
@@ -9,7 +9,7 @@ import {
   type Expense,
   type Goals,
   type Income,
-  type PipoLook,
+  type MascotLook,
   type RecurringExpense,
 } from '../models';
 import { DEFAULT_BUSINESS_GOALS, DEFAULT_GOALS } from './defaults';
@@ -24,7 +24,7 @@ export interface BackupFile {
     expenses: Expense[];
     incomes: Income[];
     goals: Goals;
-    mascot?: PipoLook;
+    mascot?: MascotLook;
     /** A partir dos gastos fixos e do Negócio (backups antigos não têm). */
     recurring?: RecurringExpense[];
     rules?: CategoryRule[];
@@ -156,7 +156,7 @@ export function validateBackup(json: unknown): BackupFile {
       expenses: d['expenses'] as Expense[],
       incomes: d['incomes'] as Income[],
       goals,
-      mascot: isObj(d['mascot']) ? { ...DEFAULT_LOOK, ...(d['mascot'] as Partial<PipoLook>) } : undefined,
+      mascot: isObj(d['mascot']) ? normalizeLook(d['mascot']) : undefined,
       ...(recurring ? { recurring } : {}),
       ...(rules ? { rules } : {}),
       ...(isObj(d['businessGoals']) ? { businessGoals: readGoals(d['businessGoals'], DEFAULT_BUSINESS_GOALS) } : {}),

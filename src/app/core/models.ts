@@ -198,15 +198,42 @@ export function goalsIdFor(space: SpaceId): string {
   return space === PESSOAL ? 'goals' : `goals-${space}`;
 }
 
-/** Acessórios escolhidos para o Pipo (mascote). */
-export interface PipoLook {
-  head: 'nenhum' | 'gorro' | 'chapeu' | 'bone' | 'coroa';
-  eyes: 'nenhum' | 'oculos' | 'escuros';
-  neck: 'nenhum' | 'gravata' | 'cachecol' | 'medalha';
-  extra: 'nenhum' | 'maleta' | 'mochila' | 'confete';
-}
+/** Opções de cada parte do visual do mascote (a primeira é o padrão). */
+export const LOOK_IDS = {
+  head: ['nenhum', 'bone', 'gorro', 'chapeu', 'coroa', 'fone', 'faixa', 'festa'],
+  eyes: ['nenhum', 'oculos', 'escuros', 'monoculo'],
+  neck: ['nenhum', 'corrente', 'cachecol', 'gravata', 'borboleta', 'medalha'],
+  extra: ['nenhum', 'maleta', 'mochila', 'relogio', 'cafe', 'celular', 'sacola', 'confete'],
+  feet: ['creme', 'vermelho', 'azul', 'preto'],
+  metal: ['ouro', 'prata', 'bronze'],
+} as const;
 
-export const DEFAULT_LOOK: PipoLook = { head: 'nenhum', eyes: 'nenhum', neck: 'nenhum', extra: 'nenhum' };
+/** Visual escolhido para o mascote: acessórios, tênis e o metal da moeda. */
+export type MascotLook = { -readonly [K in keyof typeof LOOK_IDS]: (typeof LOOK_IDS)[K][number] };
+
+export const DEFAULT_LOOK: MascotLook = {
+  head: 'nenhum',
+  eyes: 'nenhum',
+  neck: 'nenhum',
+  extra: 'nenhum',
+  feet: 'creme',
+  metal: 'ouro',
+};
+
+/** Lê um visual salvo (ou de backup), trocando o que não existir mais pelo padrão. */
+export function normalizeLook(raw: unknown): MascotLook {
+  const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const pick = <K extends keyof MascotLook>(k: K): MascotLook[K] =>
+    ((LOOK_IDS[k] as readonly string[]).includes(src[k] as string) ? src[k] : DEFAULT_LOOK[k]) as MascotLook[K];
+  return {
+    head: pick('head'),
+    eyes: pick('eyes'),
+    neck: pick('neck'),
+    extra: pick('extra'),
+    feet: pick('feet'),
+    metal: pick('metal'),
+  };
+}
 
 export interface FinanceData {
   categories: Category[];

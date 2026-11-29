@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/icons/icon-192x192.png" alt="Pipo, o mascote do Contaí" width="96" height="96">
+  <img src="public/icons/icon-192x192.png" alt="Tostão, a moedinha mascote do Contaí" width="96" height="96">
 </p>
 
 <h1 align="center">Contaí</h1>
@@ -16,7 +16,7 @@
 
 Lance os gastos do dia a dia e veja, no fim do mês, para onde foi o dinheiro: quanto da renda foi para cada categoria, quanto passou por cada cartão, como o mês se compara aos anteriores e se as metas foram cumpridas.
 
-Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro. Ele fica feliz quando sobra dinheiro, apreensivo quando a renda está acabando, bravo quando uma meta estoura e com saudade quando você passa dias sem lançar nada.
+Quem acompanha o seu mês é o **Tostão**, uma moedinha de ouro de tênis e braços para cima. Ele fica radiante quando sobra muito dinheiro, feliz quando sobra bem, confuso com gasto do extrato sem categoria, apreensivo quando a renda está acabando, bravo quando uma meta estoura, triste quando as saídas passam da renda e pega no sono quando você passa dias sem lançar nada. Toque nele para jogar cara ou coroa.
 
 ## Funcionalidades
 
@@ -30,7 +30,7 @@ Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro. Ele fica fel
 - **Cartões** com limite, fechamento, vencimento e faturas, incluindo compras parceladas.
 - **Relatório mensal** com % da renda por categoria, formas de pagamento, cartões e comparação com os meses anteriores.
 - **Metas** de teto por categoria, de uso do limite de cada cartão e de quanto guardar da renda.
-- **Pipo**, o mascote que muda de humor conforme o mês e pode ser vestido com acessórios.
+- **Tostão**, o mascote que muda de humor (e de pose) conforme o mês. Dá para escolher boné, óculos, corrente, fone, relógio, a cor do tênis e até o metal da moeda (ouro, prata ou bronze).
 - Instalável na tela inicial, funciona sem internet e tem modo claro e escuro.
 - Dados na nuvem (Firebase) ou só no aparelho, com backup em arquivo.
 
@@ -56,6 +56,7 @@ npm install
 npm start          # http://localhost:4200
 npm test -- --watch=false
 npm run start:local   # http://localhost:4301, sem login e sem tocar na sua conta
+npm run icons         # refaz os ícones do app a partir do desenho do mascote (precisa do Chrome)
 ```
 
 Sem o Firebase configurado, o app roda em **modo local**: os dados ficam só no navegador do aparelho.
@@ -95,11 +96,11 @@ Cada push na `main` roda os testes, compila e publica no GitHub Pages pelo workf
 ```
 src/app/
   core/
-    finance/   regras de dinheiro: parcelas, faturas, rendas, resumo, comparações, metas e humor do Pipo
+    finance/   regras de dinheiro: parcelas, faturas, rendas, resumo, comparações, metas e humor do mascote
     data/      armazenamento local, Firebase, estado do app (Pessoal e Negócio) e backup
     import/    leitura de extrato OFX/CSV, nomes do extrato e plano de importação
   pages/       telas (início, gastos, novo gasto, vendas, importar, pendentes, cartões, relatório, ajustes, login)
-  ui/          componentes visuais (Pipo, gráficos, campo de valor, seletor de mês)
+  ui/          componentes visuais (mascote, gráficos, campo de valor, seletor de mês)
 ```
 
 ## Licença

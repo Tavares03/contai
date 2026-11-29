@@ -161,13 +161,13 @@ describe('FinanceStateService', () => {
     expect(state.ready()).toBe(false);
   });
 
-  it('acessórios do Pipo ficam salvos e voltam no backup', () => {
+  it('visual do mascote fica salvo e volta no backup', () => {
     const { state, store } = setup();
-    state.saveLook({ head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta' });
+    state.saveLook({ head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta', feet: 'azul', metal: 'prata' });
     expect(state.look().head).toBe('coroa');
     expect(store.puts.at(-1)).toEqual({
       c: 'settings',
-      item: { id: 'mascot', head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta' },
+      item: { id: 'mascot', head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta', feet: 'azul', metal: 'prata' },
     });
     expect(state.exportBackup().data.mascot?.extra).toBe('maleta');
   });

@@ -2,16 +2,17 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/data/auth.service';
 import { Icon } from '../../ui/icon';
-import { Pipo } from '../../ui/pipo/pipo';
+import { Mascot } from '../../ui/mascot/mascot';
+import { DEFAULT_LOOK, type MascotLook } from '../../core/models';
 
 @Component({
   selector: 'app-login',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [Icon, Pipo],
+  imports: [Icon, Mascot],
   template: `
     <div class="login">
       <section class="hero">
-        <app-pipo class="login-pipo" mood="feliz" />
+        <app-mascot class="login-mascot" mood="feliz" [look]="look" />
         <h1>Contaí</h1>
         <p>Seus gastos, rendas e cartões guardados com segurança na sua conta.</p>
       </section>
@@ -69,7 +70,7 @@ import { Pipo } from '../../ui/pipo/pipo';
       margin: 0 auto;
       padding: calc(var(--safe-top) + 24px) 16px calc(var(--safe-bottom) + 24px);
     }
-    .login-pipo {
+    .login-mascot {
       width: 120px;
       margin: -8px 0 -4px;
     }
@@ -153,6 +154,8 @@ import { Pipo } from '../../ui/pipo/pipo';
   `,
 })
 export class LoginPage {
+  /** Na entrada ele aparece no estilo: boné virado e corrente. */
+  protected readonly look: MascotLook = { ...DEFAULT_LOOK, head: 'bone', neck: 'corrente' };
   private auth = inject(AuthService);
   private router = inject(Router);
   protected readonly mode = signal<'entrar' | 'criar'>('entrar');
