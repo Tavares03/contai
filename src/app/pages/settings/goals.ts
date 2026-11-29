@@ -22,15 +22,15 @@ import { PageHead } from '../../ui/page-head';
 
       <form (submit)="$event.preventDefault(); save()" novalidate>
         <section class="section">
-          <div class="section-title"><h2>Quanto guardar da renda</h2></div>
+          <div class="section-title"><h2>{{ biz() ? 'Margem de lucro' : 'Quanto guardar da renda' }}</h2></div>
           <div class="pct-field">
             <app-icon name="piggy" />
-            <label for="g-sav" class="grow">Guardar por mês</label>
+            <label for="g-sav" class="grow">{{ biz() ? 'Lucro mínimo por mês' : 'Guardar por mês' }}</label>
             <input id="g-sav" class="input pct" type="number" inputmode="numeric" min="0" max="100" [value]="savings() ?? ''" (input)="savings.set(toNum($any($event.target).value))" />
-            <span>% da renda</span>
+            <span>% {{ words().ofIncome }}</span>
           </div>
           @if (income() > 0 && savings()) {
-            <p class="hint">Com a renda deste mês ({{ income() | brl }}), isso é {{ (income() * (savings() ?? 0)) / 100 | brl }}.</p>
+            <p class="hint">Com {{ biz() ? 'as vendas' : 'a renda' }} deste mês ({{ income() | brl }}), isso é {{ (income() * (savings() ?? 0)) / 100 | brl }}.</p>
           }
         </section>
 
@@ -50,7 +50,7 @@ import { PageHead } from '../../ui/page-head';
         }
 
         <section class="section">
-          <div class="section-title"><h2>Teto de gasto por categoria</h2></div>
+          <div class="section-title"><h2>Teto de {{ words().expense }} por categoria</h2></div>
           <ul class="rows">
             @for (c of state.activeCategories(); track c.id) {
               <li class="row cat-goal">
@@ -58,7 +58,7 @@ import { PageHead } from '../../ui/page-head';
                 <label [for]="'g-cat-' + c.id" class="grow">
                   {{ c.name }}
                   @if (income() > 0 && (limits()[c.id] ?? 0) > 0) {
-                    <span class="muted small">{{ pctIncome(limits()[c.id]) | pct }} da renda</span>
+                    <span class="muted small">{{ pctIncome(limits()[c.id]) | pct }} {{ words().ofIncome }}</span>
                   }
                 </label>
                 <app-money-input class="limit" [inputId]="'g-cat-' + c.id" [value]="limits()[c.id] ?? 0" (valueChange)="setLimit(c.id, $event)" [ariaLabel]="'Teto de ' + c.name" />
@@ -136,7 +136,9 @@ export class GoalsPage {
   private loaded = false;
 
   protected readonly creditCards = computed(() => this.state.activeCards().filter((c) => c.hasCredit));
-  protected readonly income = computed(() => incomeForMonth(this.state.incomes(), currentMonth()).total);
+  protected readonly income = computed(() => incomeForMonth(this.state.data().incomes, currentMonth()).total);
+  protected readonly biz = this.state.isBusiness;
+  protected readonly words = this.state.words;
 
   constructor() {
     effect(() => {

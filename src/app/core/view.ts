@@ -1,4 +1,4 @@
-import type { Card, Category, PaymentMethod } from './models';
+import { PENDING_CATEGORY_ID, type Card, type Category, type PaymentMethod } from './models';
 import type { IconName } from '../ui/icon';
 
 export const METHOD_LABEL: Record<PaymentMethod, string> = {
@@ -22,6 +22,20 @@ export const UNKNOWN_CATEGORY: Category = {
   color: '#8f877a',
   order: 999,
 };
+
+/** Gastos do extrato que ainda não têm categoria. */
+export const PENDING_CATEGORY: Category = {
+  id: PENDING_CATEGORY_ID,
+  name: 'Pendente',
+  icon: '❔',
+  color: '#b45309',
+  order: 1000,
+};
+
+/** A categoria pelo id, com "Pendente" e "Sem categoria" (apagada) como reserva. */
+export function categoryFrom(map: Map<string, Category>, id: string): Category {
+  return map.get(id) ?? (id === PENDING_CATEGORY_ID ? PENDING_CATEGORY : UNKNOWN_CATEGORY);
+}
 
 export function byId<T extends { id: string }>(list: T[]): Map<string, T> {
   return new Map(list.map((x) => [x.id, x]));

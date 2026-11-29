@@ -1,0 +1,262 @@
+<div class="page narrow">
+  <app-page-head title="Importar extrato" [back]="true" />
+
+  @if (biz()) {
+    <p class="scope"><app-icon name="briefcase" [size]="16" /> Importando para <strong>{{ state.business().name }}</strong>: saídas viram custos e entradas viram vendas.</p>
+  }
+
+  <!-- 1. Arquivo -->
+  <section class="panel step">
+    <h2><span class="n">1</span> Arquivo do banco</h2>
+    @if (loaded(); as l) {
+      <div class="file">
+        <app-icon name="file-up" [size]="20" />
+        <span class="file-info">
+          <strong>{{ l.fileName }}</strong>
+          <span>{{ l.format === 'ofx' ? 'OFX' : 'CSV' }} · {{ raw().rows.length }} lançamentos{{ raw().skipped ? ' · ' + raw().skipped + ' linhas sem data ou valor' : '' }}</span>
+        </span>
+        <label class="btn btn-ghost small-btn">
+          Trocar
+          <input type="file" accept=".ofx,.qfx,.csv,.txt,text/csv,application/x-ofx" (change)="onFile($event)" hidden />
+        </label>
+      </div>
+    } @else {
+      <label class="drop">
+        <app-icon name="upload" [size]="28" />
+        <strong>{{ reading() ? 'Lendo…' : 'Escolher arquivo OFX ou CSV' }}</strong>
+        <span>O arquivo é lido aqui no aparelho. Nada é enviado para fora.</span>
+        <input type="file" accept=".ofx,.qfx,.csv,.txt,text/csv,application/x-ofx" (change)="onFile($event)" hidden />
+      </label>
+      <details class="how">
+        <summary>Como baixar o extrato</summary>
+        <ul>
+          <li>No app ou no site do banco, abra o <strong>extrato da conta</strong> ou a <strong>fatura do cartão</strong> e procure <em>Exportar</em>, <em>Baixar</em> ou <em>Compartilhar</em>.</li>
+          <li>Escolha <strong>OFX</strong> (às vezes aparece como "Money" ou "Quicken") ou <strong>CSV</strong>/planilha. PDF não funciona.</li>
+          <li>Nubank: na conta, use "Pedir extrato" e escolha OFX ou CSV.</li>
+          <li>Pode importar o mesmo período de novo: o que já entrou é reconhecido e não duplica.</li>
+        </ul>
+      </details>
+    }
+    @if (error(); as err) {
+      <p class="err" role="alert">{{ err }}</p>
+    }
+  </section>
+
+  @if (loaded(); as l) {
+    <!-- 2. Origem -->
+    <section class="panel step">
+      <h2><span class="n">2</span> De onde é esse extrato?</h2>
+      <div class="chips wrap">
+        @for (c of creditCards(); track c.id) {
+          <button type="button" class="chip" [attr.aria-pressed]="sourceChoice() === c.id" (click)="setSource(c.id)">
+            <span class="card-dot" [style.background]="theme.paint(c.color)" aria-hidden="true"></span>
+            Fatura {{ c.name }}
+          </button>
+        }
+        <button type="button" class="chip" [attr.aria-pressed]="sourceChoice() === 'conta'" (click)="setSource('conta')">
+          <app-icon name="bank" [size]="16" /> Conta (Pix, débito, boleto)
+        </button>
+      </div>
+      @if (!creditCards().length) {
+        <p class="hint">É a fatura de um cartão? <a routerLink="/ajustes/cartoes">Cadastre o cartão</a> primeiro para as compras caírem na fatura certa.</p>
+      }
+      @if (sourceChoice() === 'conta' && debitCards().length) {
+        <div class="field inline">
+          <label for="deb">Cartão de débito da conta (opcional)</label>
+          <select id="deb" class="input" (change)="debitCardId.set($any($event.target).value || null)">
+            <option value="" [selected]="!debitCardId()">Nenhum</option>
+            @for (c of debitCards(); track c.id) {
+              <option [value]="c.id" [selected]="c.id === debitCardId()">{{ c.name }}</option>
+            }
+          </select>
+        </div>
+      }
+      @if (kindMismatch(); as warn) {
+        <p class="warn"><app-icon name="alert" [size]="16" /> {{ warn }} Confira a escolha acima.</p>
+      }
+    </section>
+
+    <!-- Colunas (CSV) -->
+    @if (l.format === 'csv' && csvPreview(); as pv) {
+      <section class="panel step">
+        <div class="step-head">
+          <h2><span class="n"><app-icon [name]="raw().rows.length ? 'check' : 'alert'" [size]="15" [stroke]="2.5" /></span> Colunas do arquivo</h2>
+          <button type="button" class="link" (click)="showMapping.set(!showMapping())">{{ showMapping() ? 'Esconder' : 'Ajustar' }}</button>
+        </div>
+        @if (!showMapping()) {
+          <p class="hint">Reconheci as colunas sozinho. Se as datas ou os valores aparecerem errados na revisão, toque em Ajustar.</p>
+        } @else {
+          @if (!raw().rows.length) {
+            <p class="warn"><app-icon name="alert" [size]="16" /> Não consegui entender as colunas sozinho. Diga qual é qual:</p>
+          }
+          @if (mapping(); as m) {
+            <div class="map">
+              <label>
+                <span>Data</span>
+                <select class="input" (change)="setColumn('date', $any($event.target).value)">
+                  @for (c of pv.cols; track c.index) {
+                    <option [value]="c.index" [selected]="c.index === m.date">{{ c.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Descrição</span>
+                <select class="input" (change)="setColumn('text', $any($event.target).value)">
+                  @for (c of pv.cols; track c.index) {
+                    <option [value]="c.index" [selected]="c.index === m.text[0]">{{ c.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Valor</span>
+                <select class="input" (change)="setColumn('amount', $any($event.target).value)">
+                  @for (c of pv.cols; track c.index) {
+                    <option [value]="c.index" [selected]="c.index === m.amount">{{ c.label }}</option>
+                  }
+                </select>
+              </label>
+              <label>
+                <span>Pular no início</span>
+                <select class="input" (change)="setColumn('skip', $any($event.target).value)">
+                  @for (n of skipOptions; track n) {
+                    <option [value]="n" [selected]="n === m.headerRow + 1">{{ n === 0 ? 'Nenhuma linha' : n === 1 ? '1 linha (cabeçalho)' : n + ' linhas' }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+            <div class="preview" role="region" aria-label="Primeiras linhas do arquivo" tabindex="0">
+              <table>
+                <thead>
+                  <tr>
+                    @for (c of pv.cols; track c.index) {
+                      <th [class.on]="c.index === m.date || c.index === m.amount || m.text.includes(c.index)">{{ c.label }}</th>
+                    }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of pv.rows; track $index) {
+                    <tr>
+                      @for (c of pv.cols; track c.index) {
+                        <td>{{ r[c.index] ?? '' }}</td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      </section>
+    }
+
+    <!-- 3. Revisão -->
+    @if (source() && raw().rows.length) {
+      <section class="panel step">
+        <div class="step-head">
+          <h2><span class="n">3</span> Revisão</h2>
+          <button type="button" class="link" (click)="toggleFlip()">Inverter entradas e saídas</button>
+        </div>
+        <p class="hint">
+          Confira se as compras aparecem como <strong>{{ words().expenses }}</strong>. Se estiver tudo trocado, toque em "Inverter".
+          Categoria em branco fica como <strong>Pendente</strong> e você organiza depois.
+        </p>
+
+        @for (g of groups(); track g.id) {
+          <div class="group">
+            <div class="group-head">
+              <button type="button" class="group-toggle" [attr.aria-expanded]="g.open" (click)="toggleGroup(g.id, g.open)">
+                <app-icon [name]="g.open ? 'chevron-down' : 'chevron-right'" [size]="18" />
+                <strong>{{ g.title }}</strong>
+                <span class="count">{{ g.rows.length }}</span>
+              </button>
+              @if (g.open && g.id === 'novo' && g.rows.length > 1) {
+                <span class="all">
+                  <button type="button" class="link" (click)="setAll(g, true)">Marcar todos</button>
+                  <button type="button" class="link" (click)="setAll(g, false)">Desmarcar</button>
+                </span>
+              }
+            </div>
+            @if (g.open) {
+              <p class="hint small">{{ g.hint }}</p>
+              <ul class="tx">
+                @for (r of g.rows; track r.uid) {
+                  <li [class.off]="!r.include">
+                    <label class="inc">
+                      <input type="checkbox" [checked]="r.include" (change)="setInclude(r, $any($event.target).checked)" [attr.aria-label]="'Importar ' + r.name" />
+                    </label>
+                    <div class="tx-body">
+                      <div class="tx-top">
+                        <strong class="tx-name">{{ r.name }}</strong>
+                        <strong class="num" [class.pos]="r.kind !== 'gasto'">{{ r.kind !== 'gasto' ? '+ ' : '' }}{{ r.amount | brl }}</strong>
+                      </div>
+                      <span class="tx-sub">
+                        {{ shortDate(r.date) }} · {{ kindLabel(r) }}
+                        @if (parcelText(r); as pt) {
+                          · {{ pt }}
+                        }
+                      </span>
+                      @if (r.reason && r.status !== 'novo') {
+                        <span class="tx-reason">{{ r.reason }}@if (r.duplicateOf; as d) {: "{{ d.description || 'sem descrição' }}" em {{ shortDate(d.date) }}}</span>
+                      } @else if (r.reason) {
+                        <span class="tx-reason">{{ r.reason }}</span>
+                      }
+                      @if (r.kind === 'gasto' && r.include) {
+                        <div class="tx-cat">
+                          <select class="input" [class.pending]="r.categoryId === pendingId" (change)="setCategory(r, $any($event.target).value)" [attr.aria-label]="'Categoria de ' + r.name">
+                            <option [value]="pendingId" [selected]="r.categoryId === pendingId">❔ Pendente (decidir depois)</option>
+                            @for (c of state.activeCategories(); track c.id) {
+                              <option [value]="c.id" [selected]="c.id === r.categoryId">{{ c.icon }} {{ c.name }}</option>
+                            }
+                          </select>
+                          @if (r.categorySource === 'nome salvo') {
+                            <span class="tag">nome salvo</span>
+                          } @else if (r.categorySource === 'palavra') {
+                            <span class="tag soft">sugerida</span>
+                          }
+                        </div>
+                        @if (r.categorySource === 'manual' && r.key && r.categoryId !== pendingId) {
+                          <label class="remember">
+                            <input type="checkbox" [checked]="r.remember" (change)="setRemember(r, $any($event.target).checked)" />
+                            <span>Lembrar <strong>{{ r.key }}</strong> como {{ category(r.categoryId).name }} nas próximas</span>
+                          </label>
+                        }
+                      }
+                    </div>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </section>
+
+      <div class="bottom">
+        <p>
+          @if (counts().gastos) {
+            <strong>{{ counts().gastos }}</strong> {{ counts().gastos === 1 ? words().expense : words().expenses }} ({{ counts().total | brl }})
+          }
+          @if (counts().gastos && counts().entradas) {
+            e
+          }
+          @if (counts().entradas) {
+            <strong>{{ counts().entradas }}</strong> {{ biz() ? (counts().entradas === 1 ? 'venda' : 'vendas') : counts().entradas === 1 ? 'renda' : 'rendas' }}
+          }
+          @if (!counts().gastos && !counts().entradas) {
+            Nada marcado para importar.
+          }
+          @if (counts().pendentes) {
+            <span class="muted"> · {{ counts().pendentes }} sem categoria</span>
+          }
+          @if (counts().lembrar) {
+            <span class="muted"> · {{ counts().lembrar }} {{ counts().lembrar === 1 ? 'nome novo lembrado' : 'nomes novos lembrados' }}</span>
+          }
+        </p>
+        <button type="button" class="btn btn-dark btn-block" [disabled]="!toImport().length" (click)="doImport()">
+          <app-icon name="check" [size]="20" /> Importar
+        </button>
+      </div>
+    } @else if (!source()) {
+      <p class="muted center">Escolha de onde é o extrato para ver os lançamentos.</p>
+    }
+  }
+</div>

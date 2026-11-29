@@ -14,6 +14,7 @@ export type MoodReason =
   | 'cartao-perto'
   | 'guardar-abaixo'
   | 'sem-lancar'
+  | 'pendentes'
   | 'sobrando'
   | 'normal';
 
@@ -24,6 +25,11 @@ export interface MoodInput {
   /** Quando o último gasto foi lançado (ms), ou null se nunca. */
   lastLoggedAt: number | null;
   now: number;
+  /** Gastos do extrato esperando categoria. */
+  pendingCount?: number;
+  /** Limites diferentes no Negócio (margens costumam ser menores). */
+  alertPct?: number;
+  happyPct?: number;
 }
 
 export interface MoodResult {
@@ -32,6 +38,7 @@ export interface MoodResult {
   categoryId?: string;
   cardId?: string;
   days?: number;
+  count?: number;
 }
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -51,7 +58,7 @@ export function pipoMood(i: MoodInput): MoodResult {
   const cardOver = g.cards.find((c) => c.level === 'estourou');
   if (cardOver) return { mood: 'bravo', reason: 'cartao-estourado', cardId: cardOver.cardId };
 
-  if ((s.cashOutPctOfIncome ?? 0) >= INCOME_ALERT_PCT) return { mood: 'apreensivo', reason: 'renda-acabando' };
+  if ((s.cashOutPctOfIncome ?? 0) >= (i.alertPct ?? INCOME_ALERT_PCT)) return { mood: 'apreensivo', reason: 'renda-acabando' };
   const catNear = g.categories.find((c) => c.level === 'alerta');
   if (catNear) return { mood: 'apreensivo', reason: 'meta-perto', categoryId: catNear.categoryId };
   const cardNear = g.cards.find((c) => c.level === 'alerta');
@@ -62,8 +69,10 @@ export function pipoMood(i: MoodInput): MoodResult {
     return { mood: 'esqueceu', reason: 'sem-lancar', days: Math.floor((i.now - i.lastLoggedAt) / DAY) };
   }
 
+  if (i.pendingCount) return { mood: 'tranquilo', reason: 'pendentes', count: i.pendingCount };
+
   const left = pctOf(s.balance, s.income);
-  const happy = g.savings ? g.savings.level === 'ok' : left !== null && left >= HAPPY_SAVINGS_PCT;
+  const happy = g.savings ? g.savings.level === 'ok' : left !== null && left >= (i.happyPct ?? HAPPY_SAVINGS_PCT);
   if (s.income > 0 && happy) return { mood: 'feliz', reason: 'sobrando' };
   return { mood: 'tranquilo', reason: 'normal' };
 }

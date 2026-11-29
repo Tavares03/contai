@@ -233,3 +233,13 @@
     gap: 32px;
   }
 }
+
+.page-space {
+  margin: -4px 0 12px;
+}
+
+@media (min-width: 960px) {
+  .page-space {
+    display: none;
+  }
+}

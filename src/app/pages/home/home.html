@@ -3,6 +3,7 @@
     <app-month-switcher />
     <a class="icon-btn gear" routerLink="/ajustes" aria-label="Ajustes"><app-icon name="settings" /></a>
   </header>
+  <app-space-switch class="page-space" />
 
   @if (migration.pending(); as b) {
     <section class="migrate" aria-labelledby="migrar">
@@ -22,11 +23,47 @@
   }
 
   <a class="pipo-row" routerLink="/ajustes/pipo" [attr.aria-label]="'Pipo diz: ' + mascot.message()">
-    <app-pipo class="pipo-home" [mood]="mascot.mood()" [look]="state.look()" />
+    <app-pipo class="pipo-home" [mood]="mascot.mood()" [look]="state.displayLook()" />
     <p class="bubble">{{ mascot.message() }}</p>
   </a>
 
-  @if (isNew()) {
+  @if (pending()) {
+    <a class="pending-bar" routerLink="/pendentes">
+      <app-icon name="help" [size]="20" />
+      <span>
+        <strong>{{ pending() }} {{ pending() === 1 ? words().expense + ' do extrato está' : words().expenses + ' do extrato estão' }} sem categoria.</strong>
+        Toque para organizar.
+      </span>
+      <app-icon name="chevron-right" [size]="18" />
+    </a>
+  }
+
+  @if (isNew() && biz()) {
+    <section class="welcome">
+      <h1>{{ state.business().name }}: vamos começar</h1>
+      <p>Neste espaço o Contaí separa o dinheiro do negócio do seu pessoal e mostra o lucro de cada mês.</p>
+      <ol class="steps">
+        <li>
+          <a routerLink="/venda/nova">
+            <strong>Lance a venda de hoje</strong>
+            <span>Quanto entrou no caixa, por dia ou por nota.</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/ajustes/fixos">
+            <strong>Cadastre os custos fixos</strong>
+            <span>Aluguel, luz, assinaturas: entram sozinhos todo mês.</span>
+          </a>
+        </li>
+        <li>
+          <a routerLink="/importar">
+            <strong>Importe o extrato da conta do negócio</strong>
+            <span>Vendas e custos entram de uma vez.</span>
+          </a>
+        </li>
+      </ol>
+    </section>
+  } @else if (isNew()) {
     <section class="welcome">
       <h1>Vamos organizar seu dinheiro</h1>
       <p>Três passos e o app já mostra para onde vai cada real do seu mês.</p>
@@ -46,12 +83,66 @@
         <li>
           <a routerLink="/novo">
             <strong>Lance o primeiro gasto</strong>
-            <span>Valor, categoria e como pagou.</span>
+            <span>Valor, categoria e como pagou. Ou <em>importe o extrato</em> do banco em Ajustes.</span>
           </a>
         </li>
       </ol>
     </section>
-  } @else {
+  } @else if (bizMonth(); as b) {
+    <!-- Negócio: a parte amarela é o lucro sobre o que entrou. -->
+    <section class="butter" [class.over]="b.profit < 0" aria-labelledby="lucro">
+      <div class="melt" [style.width.%]="b.margin === null ? 0 : b.margin < 0 ? 0 : b.margin > 100 ? 100 : b.margin" aria-hidden="true"></div>
+      <div class="butter-body">
+        <p class="lead" id="lucro">{{ b.profit < 0 ? 'Prejuízo em ' + monthName() : 'Lucro em ' + monthName() }}</p>
+        <p class="big display-num">{{ abs(b.profit) | brl }}</p>
+        <p class="of">
+          @if (b.revenue > 0) {
+            Margem de {{ b.margin | pct }} sobre {{ b.revenue | brl }} que entraram
+          } @else {
+            <a routerLink="/venda/nova">Lance as vendas</a> para ver o lucro do mês.
+          }
+        </p>
+        @if (bizCompare(); as c) {
+          @if (c.prev.revenue > 0 || c.prev.costs > 0) {
+            <p class="of">
+              {{ c.profitDiff >= 0 ? 'Melhor' : 'Pior' }} que {{ prevName() }} em {{ abs(c.profitDiff) | brl }} (lucro de {{ c.prev.profit | brl }})
+            </p>
+          }
+        }
+        <dl class="stats">
+          <div>
+            <dt>Vendas</dt>
+            <dd class="num">{{ b.revenue | brl }}</dd>
+          </div>
+          <div>
+            <dt>Saídas</dt>
+            <dd class="num">{{ b.costs | brl }}</dd>
+          </div>
+          <div>
+            <dt>{{ b.withdrawals > 0 ? 'Retirei' : 'Custos' }}</dt>
+            <dd class="num">{{ (b.withdrawals > 0 ? b.withdrawals : summary().spent) | brl }}</dd>
+          </div>
+        </dl>
+        <p class="explain">
+          Lucro = tudo que entrou − saídas do mês (custos à vista + faturas que vencem). Retiradas para você não contam como
+          custo{{ b.withdrawals > 0 ? '; ficou ' : '' }}{{ b.withdrawals > 0 ? (b.cashLeft | brl) + ' no caixa' : '' }}.
+        </p>
+      </div>
+    </section>
+
+    @if (isCurrentMonth()) {
+      <a class="today-sales" routerLink="/venda/nova">
+        <span class="ts-ico" aria-hidden="true"><app-icon name="store" [size]="20" /></span>
+        <span class="ts-text">
+          <strong>{{ salesToday() > 0 ? 'Vendas de hoje: ' : 'Nenhuma venda lançada hoje' }}{{ salesToday() > 0 ? (salesToday() | brl) : '' }}</strong>
+          <span>{{ salesToday() > 0 ? 'Toque para lançar mais' : 'Toque para lançar o que entrou' }}</span>
+        </span>
+        <app-icon name="plus" [size]="20" />
+      </a>
+    }
+  }
+  @if (!isNew()) {
+    @if (!biz()) {
     <!-- A barra de manteiga: a parte amarela é o que ainda sobra da renda. -->
     <section class="butter" [class.over]="summary().balance < 0" aria-labelledby="sobra">
       <div class="melt" [style.width.%]="remainingPct()" aria-hidden="true"></div>
@@ -89,6 +180,7 @@
         </p>
       </div>
     </section>
+    }
 
     @if (alerts().length) {
       <section class="section alerts" aria-label="Avisos de metas">
@@ -111,7 +203,7 @@
         </div>
         @if (summary().spent > 0) {
           <div class="where-body">
-            <app-donut [segments]="segments()" centerLabel="Gastei" [centerSub]="'em ' + monthName()" />
+            <app-donut [segments]="segments()" [centerLabel]="words().spent" [centerSub]="'em ' + monthName()" />
             <ul class="rows cat-list">
               @for (c of topCategories(); track c.categoryId) {
                 <li class="row">
@@ -122,9 +214,9 @@
                     </span>
                     <span class="cl-sub">
                       @if (c.pctOfIncome !== null) {
-                        {{ c.pctOfIncome | pct }} da renda
+                        {{ c.pctOfIncome | pct }} {{ words().ofIncome }}
                       } @else {
-                        {{ c.pctOfSpent | pct }} dos gastos
+                        {{ c.pctOfSpent | pct }} dos {{ words().expenses }}
                       }
                     </span>
                   </span>
@@ -150,8 +242,8 @@
           }
         } @else {
           <div class="empty small">
-            <p>Nenhum gasto em {{ monthName() }} ainda.</p>
-            <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />Lançar gasto</a>
+            <p>Nenhum {{ words().expense }} em {{ monthName() }} ainda.</p>
+            <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />{{ words().add }}</a>
           </div>
         }
       </section>
@@ -187,7 +279,7 @@
 
         <section class="section">
           <div class="section-title">
-            <h2>Últimos gastos</h2>
+            <h2>Últimos {{ words().expenses }}</h2>
             <a routerLink="/gastos">Ver todos</a>
           </div>
           @if (recent().length) {
@@ -206,7 +298,7 @@
               }
             </ul>
           } @else {
-            <p class="muted">Os gastos que você lançar aparecem aqui.</p>
+            <p class="muted">Os {{ words().expenses }} que você lançar aparecem aqui.</p>
           }
         </section>
       </div>

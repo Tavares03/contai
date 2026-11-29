@@ -22,6 +22,9 @@ Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro. Ele fica fel
 
 - **Gastos** com categoria, forma de pagamento (Pix, dinheiro, débito ou crédito), cartão e parcelas.
 - **Rendas** fixas, que se repetem todo mês, e avulsas, só no mês em que entraram.
+- **Gastos fixos** (aluguel, internet, assinaturas) que entram sozinhos no dia escolhido de cada mês.
+- **Importar extrato** em OFX ou CSV, lido no próprio aparelho: categoriza o que reconhece, deixa o resto **pendente** e lembra os nomes estranhos do extrato que você categorizar (o estacionamento que aparece como `PG *GUILHERME 8273645` vira "Estacionamento" nas próximas).
+- **Negócio**: um segundo espaço, separado do pessoal, com vendas do dia, custos (inclusive fixos), lucro do mês comparado com os anteriores e retiradas que viram renda no Pessoal.
 - **Cartões** com limite, fechamento, vencimento e faturas, incluindo compras parceladas.
 - **Relatório mensal** com % da renda por categoria, formas de pagamento, cartões e comparação com os meses anteriores.
 - **Metas** de teto por categoria, de uso do limite de cada cartão e de quanto guardar da renda.
@@ -78,6 +81,10 @@ Cada push na `main` roda os testes, compila e publica no GitHub Pages pelo workf
 - **Limite usado:** soma das parcelas que ainda não venceram. A fatura é considerada paga integralmente no vencimento.
 - **Renda fixa:** uma mudança de valor vale a partir do mês escolhido; os meses anteriores mantêm o valor antigo.
 - **Comparações:** contra o mês anterior e contra a média dos até 3 meses anteriores que tiveram gastos.
+- **Gasto fixo:** vira um lançamento normal no dia escolhido (dia 31 em meses curtos usa o último dia). Mudar o valor de um mês não muda o fixo; apagar um lançamento não faz ele voltar.
+- **Extrato:** reimportar o mesmo período não duplica. Gasto lançado à mão com o mesmo valor e data até 3 dias de diferença fica de fora. "Parcela 3/10" vira a compra inteira de 10x, com data da 1ª parcela. Pagamento de fatura, investimentos, saques e créditos do cartão são ignorados.
+- **Pendente:** gasto do extrato sem categoria conta nos totais como "Pendente" até você escolher a categoria.
+- **Negócio:** lucro = tudo o que entrou (vendas + receitas) − saídas do mês. A categoria **Retirada (pró-labore)** não conta como custo: aparece como "ficou no caixa" e entra como renda no Pessoal no mês da retirada.
 
 ## Estrutura do código
 
@@ -85,8 +92,9 @@ Cada push na `main` roda os testes, compila e publica no GitHub Pages pelo workf
 src/app/
   core/
     finance/   regras de dinheiro: parcelas, faturas, rendas, resumo, comparações, metas e humor do Pipo
-    data/      armazenamento local, Firebase, estado do app e backup
-  pages/       telas (início, gastos, novo gasto, cartões, relatório, ajustes, login)
+    data/      armazenamento local, Firebase, estado do app (Pessoal e Negócio) e backup
+    import/    leitura de extrato OFX/CSV, nomes do extrato e plano de importação
+  pages/       telas (início, gastos, novo gasto, vendas, importar, pendentes, cartões, relatório, ajustes, login)
   ui/          componentes visuais (Pipo, gráficos, campo de valor, seletor de mês)
 ```
 

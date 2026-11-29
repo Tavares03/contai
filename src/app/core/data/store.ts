@@ -1,6 +1,6 @@
-export type CollectionName = 'categories' | 'cards' | 'expenses' | 'incomes' | 'settings';
+export type CollectionName = 'categories' | 'cards' | 'expenses' | 'incomes' | 'settings' | 'recurring' | 'rules';
 
-export const COLLECTIONS: CollectionName[] = ['categories', 'cards', 'expenses', 'incomes', 'settings'];
+export const COLLECTIONS: CollectionName[] = ['categories', 'cards', 'expenses', 'incomes', 'settings', 'recurring', 'rules'];
 
 export interface StoreEntry {
   c: CollectionName;
@@ -23,6 +23,22 @@ export interface Store {
   put<T extends { id: string }>(c: CollectionName, item: T): Promise<void>;
   remove(c: CollectionName, id: string): Promise<void>;
   putMany(entries: StoreEntry[]): Promise<void>;
+}
+
+/**
+ * Id que sai sempre igual para o mesmo texto (dois hashes FNV-1a de 32 bits).
+ * Serve para que dois aparelhos gravem o mesmo documento em vez de duplicar.
+ */
+export function hashId(text: string, prefix = ''): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193 ^ 0x5bd1e995;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text.charCodeAt(i);
+    a = Math.imul(a ^ ch, 0x01000193) >>> 0;
+    b = Math.imul(b ^ ch, 0x5bd1e995) >>> 0;
+    b ^= b >>> 13;
+  }
+  return prefix + a.toString(36).padStart(7, '0') + b.toString(36).padStart(7, '0');
 }
 
 export function newId(): string {

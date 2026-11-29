@@ -11,7 +11,8 @@
   border-radius: 22px 22px 0 0;
 }
 
-.brand {
+.brand,
+.nav-space {
   display: none;
 }
 
@@ -92,6 +93,11 @@
     font-weight: 700;
     font-size: 1.35rem;
     color: var(--nav-ink);
+  }
+
+  .nav-space {
+    display: block;
+    margin-top: -12px;
   }
 
   .nav-items {

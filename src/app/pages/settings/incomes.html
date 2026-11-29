@@ -1,14 +1,21 @@
 <div class="page narrow">
-  <app-page-head title="Rendas" [back]="true" />
+  <app-page-head [title]="biz() ? 'Receitas do mês' : 'Rendas'" [back]="true" />
 
-  <p class="intro">
-    Neste mês: <strong class="num">{{ totalNow() | brl }}</strong>. Renda <strong>fixa</strong> se repete todo mês sozinha;
-    <strong>avulsa</strong> vale só no mês em que entrou.
-  </p>
+  @if (biz()) {
+    <p class="intro">
+      Aqui ficam as entradas por mês do negócio, como um contrato ou uma mensalidade. As vendas do dia a dia ficam na tela
+      <strong>Vendas</strong>. Neste mês: <strong class="num">{{ totalNow() | brl }}</strong>.
+    </p>
+  } @else {
+    <p class="intro">
+      Neste mês: <strong class="num">{{ totalNow() | brl }}</strong>. Renda <strong>fixa</strong> se repete todo mês sozinha;
+      <strong>avulsa</strong> vale só no mês em que entrou.
+    </p>
+  }
 
   @if (mode().kind !== 'closed') {
     <form class="panel form" (submit)="$event.preventDefault(); save()" novalidate>
-      <h2>{{ mode().kind === 'new' ? 'Nova renda' : 'Editar renda' }}</h2>
+      <h2>{{ mode().kind === 'new' ? (biz() ? 'Nova receita' : 'Nova renda') : biz() ? 'Editar receita' : 'Editar renda' }}</h2>
 
       @if (mode().kind === 'new') {
         <div class="segmented" role="group" aria-label="Tipo de renda">
@@ -19,14 +26,14 @@
 
       <div class="field">
         <label for="inc-name">Nome</label>
-        <input id="inc-name" class="input" maxlength="40" [value]="name()" (input)="name.set($any($event.target).value)" placeholder="Ex.: Salário, Freela, Aluguel recebido" />
+        <input id="inc-name" class="input" maxlength="40" [value]="name()" (input)="name.set($any($event.target).value)" [placeholder]="biz() ? 'Ex.: Contrato mensal, Mensalidade de cliente' : 'Ex.: Salário, Freela, Aluguel recebido'" />
         @if (submitted() && !name().trim()) {
-          <span class="err">Dê um nome para a renda.</span>
+          <span class="err">Dê um nome {{ biz() ? 'para a receita' : 'para a renda' }}.</span>
         }
       </div>
 
       <div class="field">
-        <label for="inc-val">{{ editing()?.kind === 'fixa' ? 'Valor' : 'Valor' }}</label>
+        <label for="inc-val">Valor</label>
         <app-money-input inputId="inc-val" [(value)]="amount" />
         @if (submitted() && amount() <= 0) {
           <span class="err">Digite o valor.</span>
@@ -67,8 +74,8 @@
     </form>
   } @else {
     <div class="add-row">
-      <button type="button" class="btn btn-primary" (click)="openNew('fixa')"><app-icon name="plus" [size]="18" /> Renda fixa</button>
-      <button type="button" class="btn btn-ghost" (click)="openNew('avulsa')"><app-icon name="plus" [size]="18" /> Renda avulsa</button>
+      <button type="button" class="btn btn-primary" (click)="openNew('fixa')"><app-icon name="plus" [size]="18" /> {{ biz() ? 'Receita fixa' : 'Renda fixa' }}</button>
+      <button type="button" class="btn btn-ghost" (click)="openNew('avulsa')"><app-icon name="plus" [size]="18" /> {{ biz() ? 'Receita avulsa' : 'Renda avulsa' }}</button>
     </div>
   }
 
@@ -90,7 +97,9 @@
         }
       </ul>
     } @else {
-      <p class="muted">Nenhuma renda fixa. Cadastre seu salário para ver quanto % dele vai para cada coisa.</p>
+      <p class="muted">
+        {{ biz() ? 'Nenhuma receita fixa. Tem um cliente que paga todo mês? Cadastre aqui.' : 'Nenhuma renda fixa. Cadastre seu salário para ver quanto % dele vai para cada coisa.' }}
+      </p>
     }
   </section>
 
@@ -112,7 +121,27 @@
         }
       </ul>
     } @else {
-      <p class="muted">Recebeu um dinheiro extra? Lance como renda avulsa no mês em que entrou.</p>
+      <p class="muted">
+        {{ biz() ? 'Entrou um valor que não é venda do dia? Lance como receita avulsa no mês em que entrou.' : 'Recebeu um dinheiro extra? Lance como renda avulsa no mês em que entrou.' }}
+      </p>
     }
   </section>
+
+  @if (fromBusiness().length) {
+    <section class="section">
+      <div class="section-title"><h2>Retiradas do negócio</h2></div>
+      <p class="muted small">O que você tirou de {{ state.business().name }} entra aqui sozinho. Para mudar, edite a retirada no Negócio.</p>
+      <ul class="rows">
+        @for (i of fromBusiness(); track i.id) {
+          <li class="row static">
+            <span class="lb-info">
+              <strong>{{ i.name }}</strong>
+              <span>{{ monthLabel(i.month) }}</span>
+            </span>
+            <span class="num amt">{{ i.amount | brl }}</span>
+          </li>
+        }
+      </ul>
+    </section>
+  }
 </div>

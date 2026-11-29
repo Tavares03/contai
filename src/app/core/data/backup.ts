@@ -1,5 +1,17 @@
-import { DEFAULT_LOOK, PAYMENT_METHODS, type Card, type Category, type Expense, type Goals, type Income, type PipoLook } from '../models';
-import { DEFAULT_GOALS } from './defaults';
+import {
+  DEFAULT_LOOK,
+  PAYMENT_METHODS,
+  type BusinessSettings,
+  type Card,
+  type Category,
+  type CategoryRule,
+  type Expense,
+  type Goals,
+  type Income,
+  type PipoLook,
+  type RecurringExpense,
+} from '../models';
+import { DEFAULT_BUSINESS_GOALS, DEFAULT_GOALS } from './defaults';
 
 export interface BackupFile {
   app: 'controle-financeiro';
@@ -12,6 +24,11 @@ export interface BackupFile {
     incomes: Income[];
     goals: Goals;
     mascot?: PipoLook;
+    /** A partir dos gastos fixos e do Negócio (backups antigos não têm). */
+    recurring?: RecurringExpense[];
+    rules?: CategoryRule[];
+    businessGoals?: Goals;
+    business?: BusinessSettings;
   };
 }
 
@@ -50,6 +67,10 @@ export function readLocalBackup(storage: Storage, prefix = 'contai.v1.'): Backup
         incomes,
         goals: settings.find((s) => s['id'] === 'goals'),
         mascot: settings.find((s) => s['id'] === 'mascot'),
+        recurring: list('recurring'),
+        rules: list('rules'),
+        businessGoals: settings.find((s) => s['id'] === 'goals-negocio'),
+        business: settings.find((s) => s['id'] === 'business'),
       },
     });
   } catch {
@@ -87,13 +108,28 @@ export function validateBackup(json: unknown): BackupFile {
       METHODS.has(e['method'] as Expense['method']);
     if (!ok) throw new Error(`Um gasto do backup está com dados inválidos (${String(e['id'])}).`);
   }
-  const g = isObj(d['goals']) ? d['goals'] : {};
-  const goals: Goals = {
-    id: 'goals',
-    categoryLimits: isObj(g['categoryLimits']) ? (g['categoryLimits'] as Goals['categoryLimits']) : {},
-    cardLimitPct: isObj(g['cardLimitPct']) ? (g['cardLimitPct'] as Goals['cardLimitPct']) : {},
-    savingsPct: typeof g['savingsPct'] === 'number' ? g['savingsPct'] : DEFAULT_GOALS.savingsPct,
+  const readGoals = (raw: unknown, base: Goals): Goals => {
+    const g = isObj(raw) ? raw : {};
+    return {
+      id: base.id,
+      categoryLimits: isObj(g['categoryLimits']) ? (g['categoryLimits'] as Goals['categoryLimits']) : {},
+      cardLimitPct: isObj(g['cardLimitPct']) ? (g['cardLimitPct'] as Goals['cardLimitPct']) : {},
+      savingsPct: typeof g['savingsPct'] === 'number' ? g['savingsPct'] : base.savingsPct,
+    };
   };
+  const goals = readGoals(d['goals'], DEFAULT_GOALS);
+  const optionalList = <T>(key: string, label: string): T[] | undefined => {
+    const list = d[key];
+    if (list === undefined || list === null) return undefined;
+    if (!Array.isArray(list) || !list.every(hasId)) throw new Error(`O backup tem ${label} com dados inválidos.`);
+    return list as T[];
+  };
+  const recurring = optionalList<RecurringExpense>('recurring', 'gastos fixos');
+  const rules = optionalList<CategoryRule>('rules', 'nomes do extrato');
+  const b = d['business'];
+  const business: BusinessSettings | undefined = isObj(b)
+    ? { id: 'business', enabled: b['enabled'] === true, name: typeof b['name'] === 'string' ? b['name'] : 'Meu negócio' }
+    : undefined;
   return {
     app: 'controle-financeiro',
     version: 1,
@@ -105,6 +141,10 @@ export function validateBackup(json: unknown): BackupFile {
       incomes: d['incomes'] as Income[],
       goals,
       mascot: isObj(d['mascot']) ? { ...DEFAULT_LOOK, ...(d['mascot'] as Partial<PipoLook>) } : undefined,
+      ...(recurring ? { recurring } : {}),
+      ...(rules ? { rules } : {}),
+      ...(isObj(d['businessGoals']) ? { businessGoals: readGoals(d['businessGoals'], DEFAULT_BUSINESS_GOALS) } : {}),
+      ...(business ? { business } : {}),
     },
   };
 }

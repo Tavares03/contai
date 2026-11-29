@@ -3,15 +3,16 @@ import { RouterLink } from '@angular/router';
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { dayLabel, monthName, todayISO } from '../../core/dates';
 import type { Parcel } from '../../core/finance/installments';
-import { PAYMENT_METHODS, type PaymentMethod } from '../../core/models';
+import { PENDING_CATEGORY_ID, PAYMENT_METHODS, type PaymentMethod } from '../../core/models';
 import { formatBRL } from '../../core/money';
 import { MonthService } from '../../core/month.service';
 import { ThemeService } from '../../core/theme.service';
-import { byId, METHOD_LABEL, tint, UNKNOWN_CATEGORY } from '../../core/view';
+import { byId, METHOD_LABEL, tint, categoryFrom } from '../../core/view';
 import { Icon } from '../../ui/icon';
 import { BrlPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { PageHead } from '../../ui/page-head';
+import { SpaceSwitch } from '../../ui/space-switch';
 
 interface Group {
   key: string;
@@ -23,7 +24,7 @@ interface Group {
 @Component({
   selector: 'app-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe],
+  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe, SpaceSwitch],
   templateUrl: './expenses.html',
   styleUrl: './expenses.scss',
 })
@@ -34,6 +35,9 @@ export class ExpensesPage {
   protected readonly tint = tint;
   protected readonly methods = PAYMENT_METHODS;
   protected readonly methodLabel = METHOD_LABEL;
+  protected readonly words = this.state.words;
+  protected readonly pendingId = PENDING_CATEGORY_ID;
+  protected readonly pendingCount = computed(() => this.state.pendingExpenses().length);
 
   protected readonly query = signal('');
   protected readonly cat = signal<string>('');
@@ -97,7 +101,7 @@ export class ExpensesPage {
   });
 
   protected category(id: string) {
-    return this.cats().get(id) ?? UNKNOWN_CATEGORY;
+    return categoryFrom(this.cats(), id);
   }
 
   protected sub(p: Parcel): string {

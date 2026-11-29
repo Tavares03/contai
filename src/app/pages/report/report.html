@@ -1,14 +1,62 @@
 <div class="page">
   <app-page-head title="Relatório" [settings]="true" />
+  <app-space-switch class="page-space" />
   <div class="month-line"><app-month-switcher /></div>
 
   @if (summary().spent === 0 && summary().income === 0 && summary().cashOut.total === 0) {
     <div class="empty">
       <h3>Nada para mostrar em {{ monthName() }}</h3>
-      <p>Lance gastos e cadastre sua renda para ver o relatório do mês.</p>
-      <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />Lançar gasto</a>
+      <p>{{ biz() ? 'Lance vendas e custos para ver o lucro do mês.' : 'Lance gastos e cadastre sua renda para ver o relatório do mês.' }}</p>
+      <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" />{{ biz() ? 'Lançar' : 'Lançar gasto' }}</a>
     </div>
-  } @else {
+  } @else if (bizMonth(); as b) {
+    <!-- Resumo do Negócio -->
+    <section class="summary">
+      <div class="sum-main">
+        <p class="label">{{ b.profit < 0 ? 'Prejuízo' : 'Lucro' }} em {{ monthName() }}</p>
+        <p class="value display-num" [class.neg]="b.profit < 0">{{ abs(b.profit) | brl }}</p>
+        @if (b.margin !== null) {
+          <p class="sub">Margem de <strong>{{ b.margin | pct }}</strong> sobre {{ b.revenue | brl }} que entraram</p>
+        }
+        @if (bizCompare(); as c) {
+          <div class="compare">
+            @if (c.prev.revenue > 0 || c.prev.costs > 0) {
+              <span class="badge" [class.down]="c.profitDiff > 0" [class.up]="c.profitDiff < 0">
+                <app-icon [name]="c.profitDiff >= 0 ? 'arrow-up' : 'arrow-down'" [size]="12" [stroke]="3" />
+                {{ abs(c.profitDiff) | brl }} vs {{ prevName() }}
+              </span>
+            }
+            @if (c.avgProfit !== 0 && (c.prev.revenue > 0 || c.prev.costs > 0)) {
+              <span class="badge">média dos últimos meses: {{ c.avgProfit | brl }}</span>
+            }
+          </div>
+        }
+      </div>
+      <dl class="sum-grid">
+        <div>
+          <dt>Entrou</dt>
+          <dd class="num">{{ b.revenue | brl }}</dd>
+          @if (b.receipts > 0) {
+            <span class="tiny">{{ b.sales | brl }} em vendas + {{ b.receipts | brl }} em receitas</span>
+          }
+        </div>
+        <div>
+          <dt>Saídas do mês</dt>
+          <dd class="num">{{ b.costs | brl }}</dd>
+          <span class="tiny">{{ summary().cashOut.upfront | brl }} à vista + {{ summary().cashOut.invoices | brl }} em faturas</span>
+        </div>
+        <div>
+          <dt>{{ b.withdrawals > 0 ? 'Ficou no caixa' : 'Custos do mês' }}</dt>
+          <dd class="num" [class.neg]="b.withdrawals > 0 && b.cashLeft < 0">{{ (b.withdrawals > 0 ? b.cashLeft : summary().spent) | brl }}</dd>
+          @if (b.withdrawals > 0) {
+            <span class="tiny">depois de {{ b.withdrawals | brl }} em retiradas</span>
+          }
+        </div>
+      </dl>
+    </section>
+  }
+  @if (!(summary().spent === 0 && summary().income === 0 && summary().cashOut.total === 0)) {
+    @if (!biz()) {
     <!-- Resumo -->
     <section class="summary">
       <div class="sum-main">
@@ -48,6 +96,7 @@
         </div>
       </dl>
     </section>
+    }
 
     @if (phrases().length) {
       <section class="section phrases" aria-label="Resumo em frases">
@@ -63,7 +112,7 @@
     @if (categoryRows().length) {
       <section class="section">
         <div class="section-title">
-          <h2>Por categoria</h2>
+          <h2>{{ biz() ? 'Custos por categoria' : 'Por categoria' }}</h2>
         </div>
         <ul class="rows cats">
           @for (r of categoryRows(); track r.categoryId) {
@@ -80,9 +129,9 @@
                 <div class="cr-meta">
                   <span>
                     @if (r.pctOfIncome !== null) {
-                      <strong>{{ r.pctOfIncome | pct }}</strong> da renda ·
+                      <strong>{{ r.pctOfIncome | pct }}</strong> {{ words().ofIncome }} ·
                     }
-                    {{ r.pctOfSpent | pct }} dos gastos
+                    {{ r.pctOfSpent | pct }} dos {{ words().expenses }}
                   </span>
                   <span class="cr-badges">
                     @if (r.vsPrev !== null && r.vsPrev > -0.5 && r.vsPrev < 0.5) {
@@ -124,7 +173,7 @@
                 </span>
                 <span class="m-right">
                   <strong class="num">{{ m.amount | brl }}</strong>
-                  <span class="muted tiny">{{ m.pct | pct }} dos gastos</span>
+                  <span class="muted tiny">{{ m.pct | pct }} dos {{ words().expenses }}</span>
                 </span>
               </li>
             }
@@ -148,7 +197,7 @@
                 </span>
                 <span class="m-right">
                   <strong class="num">{{ c.amount | brl }}</strong>
-                  <span class="muted tiny">{{ c.pct | pct }} dos gastos</span>
+                  <span class="muted tiny">{{ c.pct | pct }} dos {{ words().expenses }}</span>
                 </span>
               </li>
             }
@@ -157,16 +206,19 @@
       }
     </div>
 
-    <!-- Rendas -->
-    @if (summary().incomeItems.length) {
+    <!-- Rendas / entradas -->
+    @if (incomeRows().length) {
       <section class="section">
-        <div class="section-title"><h2>Rendas do mês</h2><a routerLink="/ajustes/rendas">Editar</a></div>
+        <div class="section-title">
+          <h2>{{ biz() ? 'Entradas do mês' : 'Rendas do mês' }}</h2>
+          <a [routerLink]="biz() ? '/vendas' : '/ajustes/rendas'">{{ biz() ? 'Ver vendas' : 'Editar' }}</a>
+        </div>
         <ul class="rows">
-          @for (i of summary().incomeItems; track i.income.id) {
+          @for (i of incomeRows(); track i.id) {
             <li class="row">
               <span class="m-info">
-                <span class="m-name">{{ i.income.name }}</span>
-                <span class="muted tiny">{{ i.income.kind === 'fixa' ? 'Fixa, todo mês' : 'Avulsa, só neste mês' }}</span>
+                <span class="m-name">{{ i.name }}</span>
+                <span class="muted tiny">{{ i.sub }}</span>
               </span>
               <strong class="num">{{ i.amount | brl }}</strong>
             </li>
@@ -183,12 +235,12 @@
           @if (goals().savings; as sv) {
             <li class="goal">
               <div class="g-top">
-                <span><app-icon name="piggy" [size]="18" /> Guardar {{ sv.targetPct }}% da renda</span>
+                <span><app-icon name="piggy" [size]="18" /> {{ biz() ? 'Margem de lucro de ' + sv.targetPct + '%' : 'Guardar ' + sv.targetPct + '% da renda' }}</span>
                 <span class="badge" [class.down]="sv.level === 'ok'" [class.warn]="sv.level === 'alerta'" [class.up]="sv.level === 'estourou'">
                   {{ sv.level === 'ok' ? 'Meta batida' : sv.level === 'alerta' ? 'Abaixo da meta' : 'Saldo negativo' }}
                 </span>
               </div>
-              <p class="tiny muted">Sobrou {{ sv.actualPct | pct }} da renda neste mês.</p>
+              <p class="tiny muted">{{ biz() ? 'Lucro de' : 'Sobrou' }} {{ sv.actualPct | pct }} {{ words().ofIncome }} neste mês.</p>
             </li>
           }
           @for (g of goals().categories; track g.categoryId) {
@@ -216,7 +268,9 @@
           }
         </ul>
       } @else {
-        <p class="muted">Defina tetos por categoria, quanto quer guardar da renda e até quanto usar do limite dos cartões.</p>
+        <p class="muted">
+          {{ biz() ? 'Defina tetos de custo por categoria, a margem de lucro que quer ter e até quanto usar do limite dos cartões.' : 'Defina tetos por categoria, quanto quer guardar da renda e até quanto usar do limite dos cartões.' }}
+        </p>
       }
     </section>
 
@@ -224,7 +278,7 @@
     <section class="section">
       <div class="section-title"><h2>Últimos 6 meses</h2></div>
       <div class="panel">
-        <app-bar-chart [items]="historyItems()" valueLabel="Gastei" markerLabel="Renda" />
+        <app-bar-chart [items]="historyItems()" [valueLabel]="biz() ? 'Saídas' : 'Gastei'" [markerLabel]="biz() ? 'Entrou' : 'Renda'" />
       </div>
     </section>
   }

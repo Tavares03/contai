@@ -10,6 +10,7 @@ import { Icon, type IconName } from './ui/icon';
 import { Pipo } from './ui/pipo/pipo';
 import { MascotService } from './core/mascot.service';
 import { UpdateService } from './core/update.service';
+import { SpaceSwitch } from './ui/space-switch';
 
 interface NavItem {
   path: string;
@@ -21,7 +22,7 @@ interface NavItem {
 @Component({
   selector: 'app-root',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Pipo],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Icon, Pipo, SpaceSwitch],
   templateUrl: './app.html',
   styleUrl: './app.scss',
 })
@@ -37,14 +38,17 @@ export class App {
   // Atualiza o app instalado quando sai versão nova.
   protected readonly update = inject(UpdateService);
 
-  protected readonly left: NavItem[] = [
+  protected readonly left = computed<NavItem[]>(() => [
     { path: '/', label: 'Início', icon: 'home', exact: true },
-    { path: '/gastos', label: 'Gastos', icon: 'receipt' },
-  ];
-  protected readonly right: NavItem[] = [
-    { path: '/cartoes', label: 'Cartões', icon: 'card' },
+    { path: '/gastos', label: this.state.words().Expenses, icon: 'receipt' },
+  ]);
+  /** No Negócio, a aba Cartões dá lugar às Vendas (os cartões continuam no Início e em Ajustes). */
+  protected readonly right = computed<NavItem[]>(() => [
+    this.state.isBusiness()
+      ? { path: '/vendas', label: 'Vendas', icon: 'store' }
+      : { path: '/cartoes', label: 'Cartões', icon: 'card' },
     { path: '/relatorio', label: 'Relatório', icon: 'pie' },
-  ];
+  ]);
 
   private readonly url = toSignal(
     this.router.events.pipe(
@@ -57,7 +61,7 @@ export class App {
   /** Telas de foco (login e formulário de gasto) escondem a navegação. */
   protected readonly showNav = computed(() => {
     const u = this.url();
-    return !(u.startsWith('/entrar') || u.startsWith('/novo') || /^\/gastos\/[^/]+/.test(u));
+    return !(u.startsWith('/entrar') || u.startsWith('/novo') || u.startsWith('/venda/') || /^\/gastos\/[^/]+/.test(u));
   });
 
   protected readonly loading = computed(() => {

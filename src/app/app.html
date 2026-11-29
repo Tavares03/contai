@@ -1,11 +1,12 @@
 @if (showNav()) {
   <nav class="nav" aria-label="Navegação principal">
     <a class="brand" routerLink="/" aria-label="Contaí, início">
-      <app-pipo class="brand-pipo" [mood]="mascot.mood()" [look]="state.look()" [still]="true" crop="head" background="#F7E08A" />
+      <app-pipo class="brand-pipo" [mood]="mascot.mood()" [look]="state.displayLook()" [still]="true" crop="head" background="#F7E08A" />
       <span class="brand-name">Contaí</span>
     </a>
+    <app-space-switch class="nav-space" [dark]="true" />
     <div class="nav-items">
-      @for (item of left; track item.path) {
+      @for (item of left(); track item.path) {
         <a
           class="nav-item"
           [routerLink]="item.path"
@@ -18,11 +19,11 @@
           <span>{{ item.label }}</span>
         </a>
       }
-      <a class="nav-add" routerLink="/novo" aria-label="Lançar gasto">
+      <a class="nav-add" routerLink="/novo" [attr.aria-label]="state.isBusiness() ? 'Lançar venda ou custo' : 'Lançar gasto'">
         <span class="nav-add-btn"><app-icon name="plus" [size]="26" [stroke]="2.5" /></span>
-        <span class="nav-add-label">Lançar gasto</span>
+        <span class="nav-add-label">{{ state.isBusiness() ? 'Lançar' : 'Lançar gasto' }}</span>
       </a>
-      @for (item of right; track item.path) {
+      @for (item of right(); track item.path) {
         <a
           class="nav-item"
           [routerLink]="item.path"
@@ -45,7 +46,7 @@
 <main class="main" [class.with-nav]="showNav()">
   @if (loading()) {
     <div class="splash" role="status">
-      <app-pipo class="splash-pipo" mood="tranquilo" [look]="state.look()" />
+      <app-pipo class="splash-pipo" mood="tranquilo" [look]="state.displayLook()" />
       <p>Carregando seus dados…</p>
       @if (state.loadError(); as err) {
         <p class="small neg">{{ err }}</p>

@@ -33,6 +33,26 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/expense-form/expense-form').then((m) => m.ExpenseFormPage),
       },
       {
+        path: 'vendas',
+        title: 'Vendas · Contaí',
+        loadComponent: () => import('./pages/sales/sales').then((m) => m.SalesPage),
+      },
+      {
+        path: 'venda/:id',
+        title: 'Venda · Contaí',
+        loadComponent: () => import('./pages/sale-form/sale-form').then((m) => m.SaleFormPage),
+      },
+      {
+        path: 'importar',
+        title: 'Importar extrato · Contaí',
+        loadComponent: () => import('./pages/import/import').then((m) => m.ImportPage),
+      },
+      {
+        path: 'pendentes',
+        title: 'Pendentes · Contaí',
+        loadComponent: () => import('./pages/pending/pending').then((m) => m.PendingPage),
+      },
+      {
         path: 'cartoes',
         title: 'Cartões · Contaí',
         loadComponent: () => import('./pages/cards/cards').then((m) => m.CardsPage),
@@ -71,6 +91,21 @@ export const routes: Routes = [
         path: 'ajustes/metas',
         title: 'Metas · Contaí',
         loadComponent: () => import('./pages/settings/goals').then((m) => m.GoalsPage),
+      },
+      {
+        path: 'ajustes/fixos',
+        title: 'Fixos · Contaí',
+        loadComponent: () => import('./pages/settings/recurring').then((m) => m.RecurringPage),
+      },
+      {
+        path: 'ajustes/nomes',
+        title: 'Nomes do extrato · Contaí',
+        loadComponent: () => import('./pages/settings/rules').then((m) => m.RulesPage),
+      },
+      {
+        path: 'ajustes/negocio',
+        title: 'Negócio · Contaí',
+        loadComponent: () => import('./pages/settings/business').then((m) => m.BusinessPage),
       },
       {
         path: 'ajustes/backup',

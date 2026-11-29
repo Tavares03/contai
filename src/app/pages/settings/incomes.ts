@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { currentMonth, monthLabel, monthLong } from '../../core/dates';
 import { incomeAmountForMonth } from '../../core/finance/incomes';
-import type { Income } from '../../core/models';
+import type { IncomeAvulsa, IncomeFixa } from '../../core/models';
 import { monthOptions } from '../../core/month-options';
 import { ToastService } from '../../core/toast.service';
 import { Icon } from '../../ui/icon';
@@ -11,6 +11,7 @@ import { BrlPipe } from '../../ui/money.pipe';
 import { PageHead } from '../../ui/page-head';
 
 type Mode = { kind: 'closed' } | { kind: 'new' } | { kind: 'edit'; id: string };
+type MonthlyIncome = IncomeFixa | IncomeAvulsa;
 
 @Component({
   selector: 'app-incomes',
@@ -33,30 +34,37 @@ export class IncomesPage {
   protected readonly endMonth = signal<string>('');
   protected readonly submitted = signal(false);
 
-  protected readonly editing = computed(() => {
+  protected readonly editing = computed<MonthlyIncome | null>(() => {
     const m = this.mode();
-    return m.kind === 'edit' ? (this.state.incomes().find((i) => i.id === m.id) ?? null) : null;
+    if (m.kind !== 'edit') return null;
+    const i = this.state.incomes().find((x) => x.id === m.id);
+    return i && i.kind !== 'venda' ? i : null;
   });
   protected readonly options = computed(() => monthOptions(this.month()));
 
-  protected readonly fixed = computed(() => this.state.incomes().filter((i) => i.kind === 'fixa'));
+  protected readonly fixed = computed(() => this.state.incomes().filter((i): i is IncomeFixa => i.kind === 'fixa'));
   protected readonly oneOff = computed(() =>
     this.state
       .incomes()
-      .filter((i) => i.kind === 'avulsa')
-      .sort((a, b) => ((a as { month: string }).month < (b as { month: string }).month ? 1 : -1)),
+      .filter((i): i is IncomeAvulsa => i.kind === 'avulsa')
+      .sort((a, b) => (a.month < b.month ? 1 : -1)),
+  );
+  /** Retiradas do Negócio que entram como renda no Pessoal (só leitura). */
+  protected readonly fromBusiness = computed(() =>
+    this.state.isBusiness() ? [] : this.state.withdrawalIncomes().slice().sort((a, b) => (a.month < b.month ? 1 : -1)),
   );
   protected readonly totalNow = computed(() =>
-    this.state.incomes().reduce((s, i) => s + incomeAmountForMonth(i, this.now), 0),
+    [...this.fixed(), ...this.oneOff(), ...this.fromBusiness()].reduce((s, i) => s + incomeAmountForMonth(i, this.now), 0),
   );
+  protected readonly biz = this.state.isBusiness;
 
-  protected current(i: Income): number {
+  protected current(i: MonthlyIncome): number {
     if (i.kind === 'avulsa') return i.amount;
     const v = incomeAmountForMonth(i, this.now);
     return v || (i.history.at(-1)?.amount ?? 0);
   }
 
-  protected fixedStatus(i: Income): string {
+  protected fixedStatus(i: MonthlyIncome): string {
     if (i.kind !== 'fixa') return '';
     if (i.endMonth && i.endMonth < this.now) return `Encerrada em ${monthLong(i.endMonth)}`;
     if (i.startMonth > this.now) return `Começa em ${monthLong(i.startMonth)}`;
@@ -74,7 +82,7 @@ export class IncomesPage {
     this.submitted.set(false);
   }
 
-  protected openEdit(i: Income) {
+  protected openEdit(i: MonthlyIncome) {
     this.mode.set({ kind: 'edit', id: i.id });
     this.kind.set(i.kind);
     this.name.set(i.name);

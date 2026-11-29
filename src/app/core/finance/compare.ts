@@ -91,7 +91,8 @@ export function history(d: FinanceData, month: Month, n = 6, parcels: Parcel[] =
 /** Frases curtas que resumem o mês. */
 export function insights(s: MonthSummary, c: MonthComparison, categories: Category[]): string[] {
   if (s.spent === 0) return [];
-  const name = (id: string) => categories.find((x) => x.id === id)?.name ?? 'Sem categoria';
+  const name = (id: string) =>
+    categories.find((x) => x.id === id)?.name ?? (id === 'pendente' ? 'Pendente de categoria' : 'Sem categoria');
   const prevName = monthName(c.prevMonth);
   const out: string[] = [];
 

@@ -5,7 +5,7 @@ import { FinanceStateService } from '../../core/data/finance-state.service';
 import { addMonths, dayLabel, monthName, shortDate, todayISO } from '../../core/dates';
 import { invoiceDates, invoiceDueMonth, splitAmount } from '../../core/finance/installments';
 import { formatBRL } from '../../core/money';
-import { PAYMENT_METHODS, type PaymentMethod } from '../../core/models';
+import { PENDING_CATEGORY_ID, PAYMENT_METHODS, type PaymentMethod } from '../../core/models';
 import { ThemeService } from '../../core/theme.service';
 import { ToastService } from '../../core/toast.service';
 import { METHOD_ICON, tint } from '../../core/view';
@@ -50,10 +50,23 @@ export class ExpenseFormPage {
   protected readonly installments = signal(1);
   protected readonly date = signal(this.today);
   protected readonly submitted = signal(false);
+  /** Novo gasto que se repete todo mês. */
+  protected readonly repeat = signal(false);
+  /** Gasto do extrato: lembrar a categoria para esse nome. */
+  protected readonly remember = signal(true);
   private loadedFor: string | null = null;
+  protected readonly words = this.state.words;
+  protected readonly biz = this.state.isBusiness;
 
   protected readonly editing = computed(() => this.state.expenses().find((e) => e.id === this.id()) ?? null);
   protected readonly isEdit = computed(() => !!this.id());
+  /** Era pendente quando abriu (veio do extrato sem categoria). */
+  protected readonly wasPending = computed(() => !!this.editing()?.pending);
+  protected readonly recurringOf = computed(() => {
+    const rid = this.editing()?.recurringId;
+    return rid ? (this.state.recurring().find((r) => r.id === rid) ?? null) : null;
+  });
+  protected readonly canRepeat = computed(() => !this.isEdit() && this.installments() <= 1);
   protected readonly notFound = computed(() => this.isEdit() && this.state.ready() && !this.editing());
 
   protected readonly categories = computed(() => {
@@ -97,7 +110,7 @@ export class ExpenseFormPage {
   protected readonly errors = computed(() => {
     const e: Record<string, string> = {};
     if (this.amount() <= 0) e['amount'] = 'Digite o valor do gasto.';
-    if (!this.categoryId()) e['category'] = 'Escolha uma categoria.';
+    if (!this.categoryId() || this.categoryId() === PENDING_CATEGORY_ID) e['category'] = 'Escolha uma categoria.';
     if (this.method() === 'credito' && !this.cardId()) e['card'] = 'Escolha o cartão de crédito.';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(this.date())) e['date'] = 'Escolha a data.';
     return e;
@@ -153,7 +166,7 @@ export class ExpenseFormPage {
   protected save() {
     this.submitted.set(true);
     if (this.hasErrors()) return;
-    this.state.saveExpense({
+    const input = {
       id: this.id(),
       description: this.description(),
       amount: this.amount(),
@@ -162,13 +175,25 @@ export class ExpenseFormPage {
       method: this.method(),
       cardId: this.cardId(),
       installments: this.installments(),
-    });
+    };
+    const editing = this.editing();
+    let extra = '';
+    if (!this.isEdit() && this.repeat() && this.canRepeat()) {
+      this.state.saveExpenseAsRecurring(input);
+      extra = ' e repete todo mês';
+    } else {
+      this.state.saveExpense(input);
+    }
+    if (editing?.pending && editing.importKey && this.remember()) {
+      const n = this.state.saveRule(editing.importKey, input.categoryId, null);
+      extra = n > 0 ? ` · ${n} ${n === 1 ? 'outro pendente igual também' : 'outros pendentes iguais também'}` : ' · nome lembrado';
+    }
     try {
       localStorage.setItem(LAST_KEY, JSON.stringify({ method: this.method(), cardId: this.cardId() }));
     } catch {
       /* ignora */
     }
-    this.toast.show(this.isEdit() ? 'Alterações salvas' : 'Gasto lançado');
+    this.toast.show((this.isEdit() ? 'Alterações salvas' : `${this.biz() ? 'Custo' : 'Gasto'} lançado`) + extra);
     this.close();
   }
 
@@ -176,15 +201,21 @@ export class ExpenseFormPage {
     const e = this.editing();
     if (!e) return;
     const what = e.installments > 1 ? `esta compra e as ${e.installments} parcelas` : 'este gasto';
-    if (!confirm(`Excluir ${what}? Não dá para desfazer.`)) return;
+    const fixed = e.recurringId ? ' O gasto fixo continua valendo nos próximos meses.' : '';
+    if (!confirm(`Excluir ${what}? Não dá para desfazer.${fixed}`)) return;
     this.state.deleteExpense(e.id);
-    this.toast.show('Gasto excluído');
+    this.toast.show(`${this.biz() ? 'Custo' : 'Gasto'} excluído`);
     this.close();
   }
 
   protected close() {
     if (history.length > 1) this.location.back();
     else this.router.navigateByUrl('/');
+  }
+
+  /** No Negócio, o mesmo botão "+" lança venda ou custo. */
+  protected goSale() {
+    this.router.navigateByUrl('/venda/nova', { replaceUrl: true });
   }
 
   protected setDescription(v: string) {

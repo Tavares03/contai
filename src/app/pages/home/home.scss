@@ -379,3 +379,74 @@
     align-items: start;
   }
 }
+
+/* ---------- Pessoal | Negócio ---------- */
+.page-space {
+  margin: -4px 0 12px;
+}
+
+@media (min-width: 960px) {
+  .page-space {
+    display: none;
+  }
+}
+
+/* ---------- Gastos do extrato sem categoria ---------- */
+.pending-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--warn-bg);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.92rem;
+
+  > app-icon:first-child {
+    color: var(--warn);
+  }
+  span {
+    flex: 1;
+  }
+}
+
+/* ---------- Vendas de hoje (Negócio) ---------- */
+.today-sales {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: -4px 0 20px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--surface-2);
+  }
+}
+
+.ts-ico {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: var(--pos-bg);
+  color: var(--pos);
+}
+
+.ts-text {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+
+  span {
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+}

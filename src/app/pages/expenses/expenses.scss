@@ -142,3 +142,50 @@
   font-weight: 700;
   white-space: nowrap;
 }
+
+.page-space {
+  margin: -4px 0 12px;
+}
+
+@media (min-width: 960px) {
+  .page-space {
+    display: none;
+  }
+}
+
+.pending-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: var(--warn-bg);
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.9rem;
+
+  > app-icon:first-child {
+    color: var(--warn);
+  }
+  span {
+    flex: 1;
+  }
+}
+
+.mark {
+  margin-left: 4px;
+  vertical-align: -2px;
+  color: var(--muted);
+}
+
+.sub.warn {
+  color: var(--warn);
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}

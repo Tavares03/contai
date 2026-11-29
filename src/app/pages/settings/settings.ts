@@ -11,23 +11,29 @@ import { BrlPipe } from '../../ui/money.pipe';
 import { PageHead } from '../../ui/page-head';
 import { Pipo } from '../../ui/pipo/pipo';
 import { MascotService } from '../../core/mascot.service';
+import { SpaceSwitch } from '../../ui/space-switch';
 
 @Component({
   selector: 'app-settings',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, RouterLink, Icon, Pipo],
+  imports: [PageHead, RouterLink, Icon, Pipo, SpaceSwitch],
   template: `
     <div class="page narrow">
       <app-page-head title="Ajustes" />
 
       <a routerLink="/ajustes/pipo" class="pipo-card">
-        <app-pipo class="pipo-mini" [mood]="mascot.mood()" [look]="state.look()" />
+        <app-pipo class="pipo-mini" [mood]="mascot.mood()" [look]="state.displayLook()" />
         <span class="mi-text">
           <strong>Pipo</strong>
           <span>Escolha as roupas e veja como ele reage ao seu mês</span>
         </span>
         <app-icon name="chevron-right" [size]="18" />
       </a>
+
+      <app-space-switch class="space" />
+      @if (state.isBusiness()) {
+        <p class="muted small scope">Ajustes de <strong>{{ state.business().name }}</strong>. Para os do Pessoal, troque acima.</p>
+      }
 
       <ul class="menu">
         @for (i of items(); track i.path) {
@@ -43,6 +49,24 @@ import { MascotService } from '../../core/mascot.service';
           </li>
         }
       </ul>
+
+      <section class="section">
+        <div class="section-title"><h2>Extrato e negócio</h2></div>
+        <ul class="menu">
+          @for (i of extras(); track i.path) {
+            <li>
+              <a [routerLink]="i.path" class="menu-item">
+                <span class="mi-ico"><app-icon [name]="i.icon" /></span>
+                <span class="mi-text">
+                  <strong>{{ i.title }}</strong>
+                  <span>{{ i.sub }}</span>
+                </span>
+                <app-icon name="chevron-right" [size]="18" />
+              </a>
+            </li>
+          }
+        </ul>
+      </section>
 
       <section class="section">
         <div class="section-title"><h2>Aparência</h2></div>
@@ -86,6 +110,12 @@ import { MascotService } from '../../core/mascot.service';
   styles: `
     .narrow {
       max-width: 680px;
+    }
+    .space {
+      margin-bottom: 12px;
+    }
+    .scope {
+      margin: -4px 0 12px;
     }
     .pipo-card {
       display: flex;
@@ -180,7 +210,7 @@ export class SettingsPage {
     { id: 'dark', label: 'Escuro', icon: 'moon' },
   ];
 
-  private readonly income = computed(() => incomeForMonth(this.state.incomes(), currentMonth()).total);
+  private readonly income = computed(() => incomeForMonth(this.state.data().incomes, currentMonth()).total);
   private brl = new BrlPipe();
 
   protected readonly items = computed<{ path: string; title: string; sub: string; icon: IconName }[]>(() => {
@@ -190,12 +220,28 @@ export class SettingsPage {
       Object.values(goals.categoryLimits).filter((v) => v > 0).length +
       Object.values(goals.cardLimitPct).filter((v) => v > 0).length +
       (goals.savingsPct ? 1 : 0);
+    const biz = this.state.isBusiness();
+    const fixed = this.state.recurring().filter((r) => !r.endMonth || r.endMonth >= currentMonth()).length;
     return [
       {
         path: '/ajustes/rendas',
-        title: 'Rendas',
-        sub: this.income() ? `${this.brl.transform(this.income())} neste mês` : 'Salário e dinheiro extra',
+        title: biz ? 'Receitas do mês' : 'Rendas',
+        sub: biz
+          ? 'Contratos e entradas por mês (as vendas do dia ficam em Vendas)'
+          : this.income()
+            ? `${this.brl.transform(this.income())} neste mês`
+            : 'Salário e dinheiro extra',
         icon: 'wallet',
+      },
+      {
+        path: '/ajustes/fixos',
+        title: this.state.words().fixedPlural,
+        sub: fixed
+          ? `${fixed} ${fixed === 1 ? 'entra' : 'entram'} sozinho${fixed === 1 ? '' : 's'} todo mês`
+          : biz
+            ? 'Aluguel, luz, assinaturas: entram sozinhos todo mês'
+            : 'Aluguel, internet, streaming: entram sozinhos todo mês',
+        icon: 'repeat',
       },
       {
         path: '/ajustes/cartoes',
@@ -216,6 +262,32 @@ export class SettingsPage {
         icon: 'target',
       },
       { path: '/ajustes/backup', title: 'Backup', sub: 'Baixar ou importar seus dados', icon: 'download' },
+    ];
+  });
+
+  protected readonly extras = computed<{ path: string; title: string; sub: string; icon: IconName }[]>(() => {
+    const rules = this.state.rules().length;
+    const pending = this.state.pendingExpenses().length;
+    const b = this.state.business();
+    return [
+      { path: '/importar', title: 'Importar extrato', sub: 'Arquivo OFX ou CSV do banco ou do cartão', icon: 'file-up' },
+      {
+        path: pending ? '/pendentes' : '/ajustes/nomes',
+        title: pending ? 'Pendentes de categoria' : 'Nomes do extrato',
+        sub: pending
+          ? `${pending} esperando categoria`
+          : rules
+            ? `${rules} ${rules === 1 ? 'nome lembrado' : 'nomes lembrados'}`
+            : 'Nomes que o app já sabe categorizar',
+        icon: pending ? 'help' : 'bookmark',
+      },
+      ...(pending ? [{ path: '/ajustes/nomes', title: 'Nomes do extrato', sub: rules ? `${rules} ${rules === 1 ? 'nome lembrado' : 'nomes lembrados'}` : 'Nomes que o app já sabe categorizar', icon: 'bookmark' as IconName }] : []),
+      {
+        path: '/ajustes/negocio',
+        title: b.enabled ? b.name : 'Tenho um negócio',
+        sub: b.enabled ? 'Nome do negócio, ligar e desligar' : 'Separe vendas, custos e lucro da sua empresa',
+        icon: 'briefcase',
+      },
     ];
   });
 

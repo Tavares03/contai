@@ -8,6 +8,10 @@ import { monthSummary } from './finance/summary';
 import { formatPct } from './money';
 import { pipoSvg } from '../ui/pipo/pipo-art';
 
+/** No Negócio margens apertadas são normais: o Pipo se preocupa mais tarde. */
+const BUSINESS_ALERT_PCT = 95;
+const BUSINESS_HAPPY_PCT = 15;
+
 /** Humor e fala do Pipo, calculados a partir do mês atual. */
 @Injectable({ providedIn: 'root' })
 export class MascotService {
@@ -16,7 +20,7 @@ export class MascotService {
   private readonly context = computed(() => {
     const data = this.state.data();
     const parcels = this.state.parcels();
-    const summary = monthSummary(data, currentMonth(), parcels);
+    const summary = monthSummary(data, currentMonth(), this.state.calcParcels());
     const today = todayISO();
     const usages = new Map(
       this.state
@@ -36,6 +40,8 @@ export class MascotService {
       hasData: this.state.expenses().length > 0 || this.state.incomes().length > 0,
       lastLoggedAt: this.state.lastLoggedAt(),
       now: Date.now(),
+      pendingCount: this.state.pendingExpenses().length,
+      ...(this.state.isBusiness() ? { alertPct: BUSINESS_ALERT_PCT, happyPct: BUSINESS_HAPPY_PCT } : {}),
     });
   });
 
@@ -46,6 +52,15 @@ export class MascotService {
     const { summary, goals } = this.context();
     const cat = (id?: string) => this.state.categories().find((c) => c.id === id)?.name ?? 'Uma categoria';
     const card = (id?: string) => this.state.cards().find((c) => c.id === id)?.name ?? 'O cartão';
+    if (r.reason === 'pendentes') {
+      return r.count === 1
+        ? 'Tem 1 gasto do extrato esperando categoria. Me ajuda a organizar?'
+        : `Tem ${r.count} gastos do extrato esperando categoria. Me ajuda a organizar?`;
+    }
+    if (this.state.isBusiness()) {
+      const biz = this.businessMessage(r.reason, r.days);
+      if (biz) return biz;
+    }
     switch (r.reason) {
       case 'sem-dados':
         return 'Oi! Eu sou o Pipo. Lance seu primeiro gasto que eu te ajudo a cuidar do mês.';
@@ -76,11 +91,35 @@ export class MascotService {
     }
   });
 
+  private businessMessage(reason: string, days?: number): string | null {
+    const { summary } = this.context();
+    switch (reason) {
+      case 'sem-dados':
+        return 'Oi! Neste espaço eu acompanho vendas, custos e lucro do negócio. Lance a venda de hoje para começar.';
+      case 'saldo-negativo':
+        return 'Ih… as saídas do mês passaram das vendas. Bora ver onde dá para cortar?';
+      case 'renda-acabando':
+        return `As saídas já levaram ${formatPct(summary.cashOutPctOfIncome)} das vendas deste mês. Atenção à margem!`;
+      case 'guardar-abaixo':
+        return 'A margem de lucro deste mês está abaixo da sua meta.';
+      case 'sem-lancar':
+        return `Faz ${days} dias que nada entra no caixa do app. Vendeu alguma coisa?`;
+      case 'sobrando': {
+        const margin = summary.income ? (summary.balance / summary.income) * 100 : null;
+        return `Mês lucrativo! A margem está em ${formatPct(margin)} das vendas.`;
+      }
+      case 'normal':
+        return 'Negócio rodando. Lance as vendas e os custos que eu faço as contas.';
+      default:
+        return null;
+    }
+  }
+
   constructor() {
     // O ícone da aba do navegador acompanha o humor e os acessórios do Pipo.
     effect(() => {
       if (typeof document === 'undefined') return;
-      const svg = pipoSvg(this.mood(), this.state.look(), { still: true, crop: 'head', background: '#F7E08A' });
+      const svg = pipoSvg(this.mood(), this.state.displayLook(), { still: true, crop: 'head', background: '#F7E08A' });
       let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-pipo]');
       if (!link) {
         link = document.createElement('link');

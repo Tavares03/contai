@@ -5,7 +5,7 @@ import { monthName, shortDate, todayISO } from '../../core/dates';
 import { cardUsage, type Invoice, type InvoiceStatus } from '../../core/finance/cards';
 import { MonthService } from '../../core/month.service';
 import { ThemeService } from '../../core/theme.service';
-import { byId, tint, UNKNOWN_CATEGORY } from '../../core/view';
+import { byId, tint, categoryFrom } from '../../core/view';
 import { Icon } from '../../ui/icon';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
@@ -77,7 +77,7 @@ export class CardsPage {
   });
 
   protected category(id: string) {
-    return this.cats().get(id) ?? UNKNOWN_CATEGORY;
+    return categoryFrom(this.cats(), id);
   }
 
   protected clampPct(p: number | null): number {

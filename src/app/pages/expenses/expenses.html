@@ -1,5 +1,16 @@
 <div class="page">
-  <app-page-head title="Gastos" [settings]="true" />
+  <app-page-head [title]="words().Expenses" [settings]="true">
+    <a class="icon-btn" routerLink="/importar" aria-label="Importar extrato" title="Importar extrato"><app-icon name="file-up" /></a>
+  </app-page-head>
+  <app-space-switch class="page-space" />
+
+  @if (pendingCount() && cat() !== pendingId) {
+    <a class="pending-bar" routerLink="/pendentes">
+      <app-icon name="help" [size]="18" />
+      <span><strong>{{ pendingCount() }}</strong> do extrato sem categoria. Organizar</span>
+      <app-icon name="chevron-right" [size]="18" />
+    </a>
+  }
 
   <div class="bar">
     <app-month-switcher />
@@ -15,7 +26,7 @@
       <span class="sr-only">Buscar</span>
       <input
         type="search"
-        placeholder="Buscar gasto"
+        [placeholder]="'Buscar ' + words().expense"
         [value]="query()"
         (input)="onQuery($any($event.target).value)"
         enterkeyhint="search"
@@ -24,6 +35,9 @@
     <div class="selects">
       <select class="pill" [class.on]="cat()" [value]="cat()" (change)="onCat($any($event.target).value)" aria-label="Filtrar por categoria">
         <option value="">Categoria</option>
+        @if (pendingCount()) {
+          <option [value]="pendingId">❔ Pendente</option>
+        }
         @for (c of state.categories(); track c.id) {
           <option [value]="c.id">{{ c.icon }} {{ c.name }}</option>
         }
@@ -63,8 +77,13 @@
                   {{ category(p.expense.categoryId).icon }}
                 </span>
                 <span class="info">
-                  <span class="title">{{ p.expense.description || category(p.expense.categoryId).name }}</span>
-                  <span class="sub">{{ sub(p) }}</span>
+                  <span class="title">
+                    {{ p.expense.description || category(p.expense.categoryId).name }}
+                    @if (p.expense.recurringId) {
+                      <app-icon class="mark" name="repeat" [size]="14" />
+                    }
+                  </span>
+                  <span class="sub" [class.warn]="p.expense.pending">{{ sub(p) }}</span>
                 </span>
                 <span class="amt num">{{ p.amount | brl }}</span>
               </a>
@@ -76,14 +95,17 @@
   } @else if (hasFilters()) {
     <div class="empty">
       <h3>Nada encontrado</h3>
-      <p>Nenhum gasto de {{ monthName() }} combina com esses filtros.</p>
+      <p>Nenhum {{ words().expense }} de {{ monthName() }} combina com esses filtros.</p>
       <button type="button" class="btn btn-ghost" (click)="clear()">Limpar filtros</button>
     </div>
   } @else {
     <div class="empty">
-      <h3>Nenhum gasto em {{ monthName() }}</h3>
-      <p>Lance o que você gastou e acompanhe para onde vai o seu dinheiro.</p>
-      <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" /> Lançar gasto</a>
+      <h3>Nenhum {{ words().expense }} em {{ monthName() }}</h3>
+      <p>Lance o que você gastou, ou importe o extrato do banco, e acompanhe para onde vai o dinheiro.</p>
+      <div class="empty-actions">
+        <a class="btn btn-primary" routerLink="/novo"><app-icon name="plus" [size]="20" /> {{ words().add }}</a>
+        <a class="btn btn-ghost" routerLink="/importar"><app-icon name="file-up" [size]="20" /> Importar extrato</a>
+      </div>
     </div>
   }
 </div>
