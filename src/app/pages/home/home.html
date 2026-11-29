@@ -4,6 +4,7 @@
     <a class="icon-btn gear" routerLink="/ajustes" aria-label="Ajustes"><app-icon name="settings" /></a>
   </header>
   <app-space-switch class="page-space" />
+  <app-brand-filter [note]="true" />
 
   @if (migration.pending(); as b) {
     <section class="migrate" aria-labelledby="migrar">
@@ -40,7 +41,7 @@
 
   @if (isNew() && biz()) {
     <section class="welcome">
-      <h1>{{ state.business().name }}: vamos começar</h1>
+      <h1>{{ state.currentBusiness()?.name }}: vamos começar</h1>
       <p>Neste espaço o Contaí separa o dinheiro do negócio do seu pessoal e mostra o lucro de cada mês.</p>
       <ol class="steps">
         <li>
@@ -93,16 +94,25 @@
     <section class="butter" [class.over]="b.profit < 0" aria-labelledby="lucro">
       <div class="melt" [style.width.%]="b.margin === null ? 0 : b.margin < 0 ? 0 : b.margin > 100 ? 100 : b.margin" aria-hidden="true"></div>
       <div class="butter-body">
-        <p class="lead" id="lucro">{{ b.profit < 0 ? 'Prejuízo em ' + monthName() : 'Lucro em ' + monthName() }}</p>
-        <p class="big display-num">{{ abs(b.profit) | brl }}</p>
+        @if (isGeneral()) {
+          <p class="lead" id="lucro">Custos gerais em {{ monthName() }}</p>
+          <p class="big display-num">{{ b.costs | brl }}</p>
+        } @else {
+          <p class="lead" id="lucro">
+            {{ b.profit < 0 ? 'Prejuízo' : 'Lucro' }}{{ state.activeBrand() ? ' de ' + state.activeBrand()!.name : '' }} em {{ monthName() }}
+          </p>
+          <p class="big display-num">{{ abs(b.profit) | brl }}</p>
+        }
         <p class="of">
-          @if (b.revenue > 0) {
+          @if (isGeneral()) {
+            Sem marca: entram no lucro de cada marca, divididos pelo que cada uma vendeu.
+          } @else if (b.revenue > 0) {
             Margem de {{ b.margin | pct }} sobre {{ b.revenue | brl }} que entraram
           } @else {
             <a routerLink="/venda/nova">Lance as vendas</a> para ver o lucro do mês.
           }
         </p>
-        @if (bizCompare(); as c) {
+        @if (!isGeneral() && bizCompare(); as c) {
           @if (c.prev.revenue > 0 || c.prev.costs > 0) {
             <p class="of">
               {{ c.profitDiff >= 0 ? 'Melhor' : 'Pior' }} que {{ prevName() }} em {{ abs(c.profitDiff) | brl }} (lucro de {{ c.prev.profit | brl }})
@@ -119,13 +129,23 @@
             <dd class="num">{{ b.costs | brl }}</dd>
           </div>
           <div>
-            <dt>{{ b.withdrawals > 0 ? 'Retirei' : 'Custos' }}</dt>
-            <dd class="num">{{ (b.withdrawals > 0 ? b.withdrawals : summary().spent) | brl }}</dd>
+            @if (b.allocated > 0) {
+              <dt>Dos gerais</dt>
+              <dd class="num">{{ b.allocated | brl }}</dd>
+            } @else {
+              <dt>{{ b.withdrawals > 0 ? 'Retirei' : 'Custos' }}</dt>
+              <dd class="num">{{ (b.withdrawals > 0 ? b.withdrawals : summary().spent) | brl }}</dd>
+            }
           </div>
         </dl>
         <p class="explain">
-          Lucro = tudo que entrou − saídas do mês (custos à vista + faturas que vencem). Retiradas para você não contam como
-          custo{{ b.withdrawals > 0 ? '; ficou ' : '' }}{{ b.withdrawals > 0 ? (b.cashLeft | brl) + ' no caixa' : '' }}.
+          @if (state.activeBrand(); as br) {
+            Lucro de {{ br.name }} = o que entrou na marca − saídas da marca − a parte dela nos custos gerais
+            ({{ b.allocated | brl }}, pelo que ela vendeu no mês).
+          } @else {
+            Lucro = tudo que entrou − saídas do mês (custos à vista + faturas que vencem). Retiradas para você não contam como
+            custo{{ b.withdrawals > 0 ? '; ficou ' : '' }}{{ b.withdrawals > 0 ? (b.cashLeft | brl) + ' no caixa' : '' }}.
+          }
         </p>
       </div>
     </section>
@@ -139,6 +159,35 @@
         </span>
         <app-icon name="plus" [size]="20" />
       </a>
+    }
+
+    @if (brandRows(); as br) {
+      <section class="section brands" aria-labelledby="marcas">
+        <div class="section-title">
+          <h2 id="marcas">Por marca</h2>
+          <a routerLink="/relatorio">Detalhes</a>
+        </div>
+        <ul class="rows">
+          @for (r of br.rows; track r.brand.id) {
+            <li>
+              <button type="button" class="row brand-row" (click)="pickBrand(r.brand.id)" [attr.aria-label]="'Ver só ' + r.brand.name">
+                <i class="b-dot" [style.background]="theme.paint(r.brand.color)" aria-hidden="true"></i>
+                <span class="cl-info">
+                  <span class="cl-name">{{ r.brand.name }}</span>
+                  <span class="cl-sub">{{ r.revenue | brl }} em vendas · {{ r.sharePct | pct }} do total</span>
+                </span>
+                <span class="cl-right">
+                  <strong class="num" [class.neg]="r.profit < 0">{{ r.profit | brl }}</strong>
+                  <span class="cl-sub">{{ r.margin === null ? 'sem vendas' : 'margem ' }}{{ r.margin === null ? '' : (r.margin | pct) }}</span>
+                </span>
+              </button>
+            </li>
+          }
+        </ul>
+        @if (br.generalCashOut > 0) {
+          <p class="foot muted">Inclui {{ br.generalCashOut | brl }} de custos gerais divididos entre as marcas.</p>
+        }
+      </section>
     }
   }
   @if (!isNew()) {

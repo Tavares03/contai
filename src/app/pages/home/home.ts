@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { monthName, shortDate, todayISO } from '../../core/dates';
 import { cardUsage } from '../../core/finance/cards';
+import { brandBreakdown } from '../../core/finance/brands';
 import { businessMonth, compareBusiness } from '../../core/finance/business';
 import { compareMonth } from '../../core/finance/compare';
 import { goalStatus } from '../../core/finance/goals';
@@ -19,6 +20,7 @@ import { MigrationService } from '../../core/migration.service';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { ProgressBar } from '../../ui/progress-bar';
+import { BrandFilter } from '../../ui/brand-filter';
 import { SpaceSwitch } from '../../ui/space-switch';
 
 const TOP = 5;
@@ -26,7 +28,7 @@ const TOP = 5;
 @Component({
   selector: 'app-home',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Pipo, SpaceSwitch],
+  imports: [RouterLink, MonthSwitcher, DonutChart, Icon, BrlPipe, PctPipe, ProgressBar, Pipo, SpaceSwitch, BrandFilter],
   templateUrl: './home.html',
   styleUrl: './home.scss',
 })
@@ -49,20 +51,40 @@ export class HomePage {
   protected readonly prevName = computed(() => monthName(this.comparison().prevMonth));
   protected readonly monthName = computed(() => monthName(this.ms.month()));
 
-  protected readonly isNew = computed(() => this.state.expenses().length === 0 && this.state.incomes().length === 0);
+  protected readonly isNew = computed(
+    () => this.state.spaceExpenses().length === 0 && this.state.spaceIncomes().length === 0,
+  );
   protected readonly words = this.state.words;
   protected readonly biz = this.state.isBusiness;
 
   /** Lucro, vendas e retiradas do mês (só no Negócio). */
   protected readonly bizMonth = computed(() =>
-    this.biz() ? businessMonth(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals()) : null,
+    this.biz()
+      ? businessMonth(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals(), this.state.allocation())
+      : null,
   );
   protected readonly bizCompare = computed(() => {
     const cur = this.bizMonth();
     return cur
-      ? compareBusiness(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals(), cur)
+      ? compareBusiness(
+          this.state.data(),
+          this.ms.month(),
+          this.state.calcParcels(),
+          this.state.withdrawals(),
+          cur,
+          this.state.allocation(),
+        )
       : null;
   });
+  protected readonly isGeneral = computed(() => this.biz() && this.state.brandFilter() === 'geral');
+  /** Resultado de cada marca (só em "Todas", quando o negócio tem marcas). */
+  protected readonly brandRows = computed(() => {
+    if (!this.biz() || !this.state.brands().length || this.state.brandFilter() !== 'todas') return null;
+    return brandBreakdown(this.state.businessData(), this.ms.month(), this.state.brands());
+  });
+  protected pickBrand(id: string) {
+    this.state.setBrandFilter(id);
+  }
   protected readonly salesToday = computed(() => {
     const today = todayISO();
     return this.state.sales().filter((s) => s.date === today).reduce((t, s) => t + s.amount, 0);
@@ -100,7 +122,7 @@ export class HomePage {
     return this.state
       .activeCards()
       .filter((c) => c.hasCredit)
-      .map((c) => cardUsage(c, this.state.parcels(), today));
+      .map((c) => cardUsage(c, this.state.cardParcels(), today));
   });
 
   protected readonly goals = computed(() => {

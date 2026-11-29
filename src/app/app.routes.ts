@@ -103,7 +103,18 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/settings/rules').then((m) => m.RulesPage),
       },
       {
-        path: 'ajustes/negocio',
+        path: 'negocios',
+        title: 'Visão geral dos negócios · Contaí',
+        loadComponent: () => import('./pages/overview/overview').then((m) => m.OverviewPage),
+      },
+      {
+        path: 'ajustes/negocios',
+        title: 'Negócios · Contaí',
+        loadComponent: () => import('./pages/settings/businesses').then((m) => m.BusinessesPage),
+      },
+      { path: 'ajustes/negocio', redirectTo: 'ajustes/negocios', pathMatch: 'full' },
+      {
+        path: 'ajustes/negocio/:id',
         title: 'Negócio · Contaí',
         loadComponent: () => import('./pages/settings/business').then((m) => m.BusinessPage),
       },

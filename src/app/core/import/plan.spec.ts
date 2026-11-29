@@ -203,3 +203,52 @@ describe('buildPlan', () => {
     expect(e).toMatchObject({ pending: true, categoryId: 'pendente', bankText: 'PG *GUILHERME 8273645', importKey: 'PG *GUILHERME' });
   });
 });
+
+describe('buildPlan com marcas', () => {
+  const brands = [
+    { id: 'carne', name: 'Carne', color: '#eb6834' },
+    { id: 'frango', name: 'Frango', color: '#eda100' },
+  ];
+  const bizCtx = (p: Partial<PlanContext> = {}) =>
+    ctx({
+      space: 'negocio',
+      categories: DEFAULT_BUSINESS_CATEGORIES,
+      source: { kind: 'conta', cardId: null, brandId: 'carne' },
+      brands,
+      ...p,
+    });
+
+  it('tudo entra na marca do arquivo, inclusive as vendas', () => {
+    const rows = buildPlan([tx('2026-11-05', 120000, 'PIX RECEBIDO'), tx('2026-11-06', -5000, 'ATACADAO')], bizCtx());
+    expect(rows.map((r) => r.brandId)).toEqual(['carne', 'carne']);
+    const out = planToEntries(rows, { kind: 'conta', cardId: null, brandId: 'carne' });
+    expect(out.incomes[0].brandId).toBe('carne');
+    expect(out.expenses[0].brandId).toBe('carne');
+  });
+
+  it('o nome salvo pode lembrar a marca', () => {
+    const rules = [{ ...rule('IFOOD *FRANGO', 'cat-n-insumos'), brandId: 'frango' }];
+    const rows = buildPlan([tx('2026-11-05', -3000, 'IFOOD *FRANGO 123')], bizCtx({ rules }));
+    expect(rows[0].brandId).toBe('frango');
+  });
+
+  it('marca lembrada que não existe mais é ignorada', () => {
+    const rules = [{ ...rule('IFOOD *FRANGO', 'cat-n-insumos'), brandId: 'sumiu' }];
+    const rows = buildPlan([tx('2026-11-05', -3000, 'IFOOD *FRANGO 123')], bizCtx({ rules }));
+    expect(rows[0].brandId).toBe('carne');
+  });
+
+  it('no Pessoal não há marca', () => {
+    const rows = buildPlan([tx('2026-11-05', -3000, 'IFOOD')], ctx({ source: { kind: 'cartao', cardId: 'c1', brandId: 'carne' } }));
+    expect(rows[0].brandId).toBeNull();
+  });
+
+  it('categorias de um negócio novo também são achadas pelas palavras', () => {
+    const cats = [
+      { id: 'cat-abc-bebidas', name: 'Bebidas', icon: '🥤', color: '#2a78d6', order: 0, space: 'abc' },
+      { id: 'cat-abc-insumos', name: 'Insumos', icon: '🥩', color: '#eb6834', order: 1, space: 'abc' },
+    ];
+    expect(guessCategory('AMBEV DISTRIBUIDORA', cats, 'abc')).toBe('cat-abc-bebidas');
+    expect(guessCategory('ATACADAO SA', cats, 'abc')).toBe('cat-abc-insumos');
+  });
+});

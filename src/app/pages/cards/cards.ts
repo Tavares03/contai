@@ -48,7 +48,7 @@ export class CardsPage {
 
   protected readonly usage = computed(() => {
     const c = this.selected();
-    return c ? cardUsage(c, this.state.parcels(), todayISO()) : null;
+    return c ? cardUsage(c, this.state.cardParcels(), todayISO()) : null;
   });
 
   protected readonly invoices = computed<Invoice[]>(() => {
@@ -67,7 +67,7 @@ export class CardsPage {
     let credit = 0;
     let debit = 0;
     if (c) {
-      for (const p of this.state.parcels()) {
+      for (const p of this.state.cardParcels()) {
         if (p.consumptionMonth !== m || p.expense.cardId !== c.id) continue;
         if (p.expense.method === 'credito') credit += p.amount;
         else debit += p.amount;

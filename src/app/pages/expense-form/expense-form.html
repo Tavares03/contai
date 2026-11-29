@@ -101,6 +101,22 @@
         }
       </fieldset>
 
+      @if (state.brands().length) {
+        <fieldset class="field">
+          <legend class="label">De qual marca?</legend>
+          <div class="chips">
+            <button type="button" class="chip" [attr.aria-pressed]="!brandId()" (click)="brandId.set(null)">Geral</button>
+            @for (b of state.brands(); track b.id) {
+              <button type="button" class="chip" [attr.aria-pressed]="brandId() === b.id" (click)="brandId.set(b.id)">
+                <span class="card-dot round" [style.background]="theme.paint(b.color)" aria-hidden="true"></span>
+                {{ b.name }}
+              </button>
+            }
+          </div>
+          <span class="hint">{{ brandId() ? 'Conta só para esta marca.' : 'Geral: custo de todas (aluguel, gás…), dividido pelo que cada marca vendeu.' }}</span>
+        </fieldset>
+      }
+
       <fieldset class="field">
         <legend class="label">Como pagou?</legend>
         <div class="segmented methods">

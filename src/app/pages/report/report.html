@@ -1,6 +1,7 @@
 <div class="page">
   <app-page-head title="Relatório" [settings]="true" />
   <app-space-switch class="page-space" />
+  <app-brand-filter [note]="true" />
   <div class="month-line"><app-month-switcher /></div>
 
   @if (summary().spent === 0 && summary().income === 0 && summary().cashOut.total === 0) {
@@ -13,12 +14,20 @@
     <!-- Resumo do Negócio -->
     <section class="summary">
       <div class="sum-main">
-        <p class="label">{{ b.profit < 0 ? 'Prejuízo' : 'Lucro' }} em {{ monthName() }}</p>
+        @if (isGeneral()) {
+          <p class="label">Custos gerais em {{ monthName() }}</p>
+          <p class="value display-num">{{ b.costs | brl }}</p>
+          <p class="sub">Sem marca (aluguel, gás, contador…): entram no lucro de cada marca, divididos pelo que cada uma vendeu.</p>
+        } @else {
+        <p class="label">
+          {{ b.profit < 0 ? 'Prejuízo' : 'Lucro' }}{{ state.activeBrand() ? ' de ' + state.activeBrand()!.name : '' }} em {{ monthName() }}
+        </p>
         <p class="value display-num" [class.neg]="b.profit < 0">{{ abs(b.profit) | brl }}</p>
-        @if (b.margin !== null) {
+        }
+        @if (b.margin !== null && !isGeneral()) {
           <p class="sub">Margem de <strong>{{ b.margin | pct }}</strong> sobre {{ b.revenue | brl }} que entraram</p>
         }
-        @if (bizCompare(); as c) {
+        @if (!isGeneral() && bizCompare(); as c) {
           <div class="compare">
             @if (c.prev.revenue > 0 || c.prev.costs > 0) {
               <span class="badge" [class.down]="c.profitDiff > 0" [class.up]="c.profitDiff < 0">
@@ -43,7 +52,9 @@
         <div>
           <dt>Saídas do mês</dt>
           <dd class="num">{{ b.costs | brl }}</dd>
-          <span class="tiny">{{ summary().cashOut.upfront | brl }} à vista + {{ summary().cashOut.invoices | brl }} em faturas</span>
+          <span class="tiny">
+            {{ summary().cashOut.upfront | brl }} à vista + {{ summary().cashOut.invoices | brl }} em faturas{{ b.allocated > 0 ? ' + ' : '' }}{{ b.allocated > 0 ? (b.allocated | brl) + ' dos custos gerais' : '' }}
+          </span>
         </div>
         <div>
           <dt>{{ b.withdrawals > 0 ? 'Ficou no caixa' : 'Custos do mês' }}</dt>
@@ -105,6 +116,65 @@
             <li><app-icon name="sparkles" [size]="16" />{{ p }}</li>
           }
         </ul>
+      </section>
+    }
+
+    <!-- Por marca -->
+    @if (showBrands() && brandBreakdown(); as bb) {
+      <section class="section">
+        <div class="section-title"><h2>Por marca</h2></div>
+        <ul class="brand-list">
+          @for (r of bb.rows; track r.brand.id) {
+            <li>
+              <button type="button" class="brand-card" (click)="pickBrand(r.brand.id)" [attr.aria-label]="'Ver só ' + r.brand.name">
+                <div class="bc-top">
+                  <span class="bc-name"><i class="bc-dot" [style.background]="theme.paint(r.brand.color)" aria-hidden="true"></i>{{ r.brand.name }}</span>
+                  <span class="bc-profit">
+                    <strong class="num" [class.neg]="r.profit < 0">{{ r.profit | brl }}</strong>
+                    <span class="tiny muted">{{ r.profit < 0 ? 'prejuízo' : 'lucro' }}</span>
+                  </span>
+                </div>
+                <div class="bc-bar" aria-hidden="true">
+                  <span [style.width.%]="(r.revenue / maxBrandRevenue()) * 100" [style.background]="theme.paint(r.brand.color)"></span>
+                </div>
+                <div class="bc-meta">
+                  <span>Entrou <strong class="num">{{ r.revenue | brl }}</strong></span>
+                  <span>Saídas <strong class="num">{{ r.direct | brl }}</strong></span>
+                  <span>Gerais <strong class="num">{{ r.allocated | brl }}</strong></span>
+                  <span>Margem <strong class="num">{{ r.margin | pct }}</strong></span>
+                </div>
+              </button>
+            </li>
+          }
+        </ul>
+        <p class="tiny muted bc-foot">
+          @if (bb.generalCashOut > 0) {
+            {{ bb.generalCashOut | brl }} de custos gerais (sem marca) divididos pelo que cada marca vendeu.
+          }
+          @if (bb.generalRevenue > 0) {
+            {{ bb.generalRevenue | brl }} entraram sem marca: contam no total do negócio, mas em nenhuma marca.
+          }
+          Toque numa marca para ver o relatório só dela.
+        </p>
+      </section>
+    }
+
+    @if (showGeneralSplit() && brandBreakdown(); as bb) {
+      <section class="section">
+        <div class="section-title"><h2>Como os custos gerais foram divididos</h2></div>
+        <ul class="rows">
+          @for (r of bb.rows; track r.brand.id) {
+            <li class="row">
+              <i class="bc-dot" [style.background]="theme.paint(r.brand.color)" aria-hidden="true"></i>
+              <span class="m-info">
+                <span class="m-name">{{ r.brand.name }}</span>
+                <span class="muted tiny">{{ r.sharePct | pct }} do que entrou nas marcas</span>
+              </span>
+              <strong class="num">{{ r.allocated | brl }}</strong>
+            </li>
+          }
+        </ul>
+        <p class="tiny muted bc-foot">Sem vendas no mês, os custos gerais são divididos igualmente entre as marcas.</p>
       </section>
     }
 

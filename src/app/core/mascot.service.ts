@@ -4,7 +4,7 @@ import { currentMonth, todayISO } from './dates';
 import { cardUsage } from './finance/cards';
 import { goalStatus } from './finance/goals';
 import { pipoMood, type MoodResult } from './finance/mood';
-import { monthSummary } from './finance/summary';
+import { allParcels, monthSummary } from './finance/summary';
 import { formatPct } from './money';
 import { pipoSvg } from '../ui/pipo/pipo-art';
 
@@ -18,9 +18,10 @@ export class MascotService {
   private state = inject(FinanceStateService);
 
   private readonly context = computed(() => {
-    const data = this.state.data();
-    const parcels = this.state.parcels();
-    const summary = monthSummary(data, currentMonth(), this.state.calcParcels());
+    // O humor olha o espaço inteiro, sem o filtro de marca.
+    const data = this.state.businessData();
+    const parcels = this.state.cardParcels();
+    const summary = monthSummary(data, currentMonth(), allParcels(data));
     const today = todayISO();
     const usages = new Map(
       this.state
@@ -37,7 +38,7 @@ export class MascotService {
     return pipoMood({
       summary,
       goals,
-      hasData: this.state.expenses().length > 0 || this.state.incomes().length > 0,
+      hasData: this.state.spaceExpenses().length > 0 || this.state.spaceIncomes().length > 0,
       lastLoggedAt: this.state.lastLoggedAt(),
       now: Date.now(),
       pendingCount: this.state.pendingExpenses().length,

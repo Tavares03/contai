@@ -53,8 +53,10 @@ export interface BusinessMonth {
   receipts: Cents;
   /** Tudo o que entrou. */
   revenue: Cents;
-  /** Saídas do mês (custos à vista + faturas que vencem). */
+  /** Saídas do mês (custos à vista + faturas que vencem), já com a parte dos custos gerais. */
   costs: Cents;
+  /** Parte dos custos gerais (sem marca) que cabe a esta marca. 0 fora do filtro de marca. */
+  allocated: Cents;
   /** Entrou − saiu (antes das retiradas). */
   profit: Cents;
   /** Lucro sobre o que entrou (%). */
@@ -64,8 +66,21 @@ export interface BusinessMonth {
   cashLeft: Cents;
 }
 
-export function businessMonth(d: FinanceData, month: Month, parcels: Parcel[], withdrawals: Expense[]): BusinessMonth {
+/** Quanto dos custos gerais cabe à marca filtrada em cada mês (0 sem filtro). */
+export type AllocationFn = (month: Month) => Cents;
+const NO_ALLOCATION: AllocationFn = () => 0;
+
+export function businessMonth(
+  d: FinanceData,
+  month: Month,
+  parcels: Parcel[],
+  withdrawals: Expense[],
+  allocation: AllocationFn = NO_ALLOCATION,
+): BusinessMonth {
   const summary = monthSummary(d, month, parcels);
+  const allocated = allocation(month);
+  const costs = summary.cashOut.total + allocated;
+  const profit = summary.income - costs;
   const sales = d.incomes
     .filter((i): i is IncomeVenda => i.kind === 'venda' && monthOf(i.date) === month)
     .reduce((s, i) => s + i.amount, 0);
@@ -76,11 +91,12 @@ export function businessMonth(d: FinanceData, month: Month, parcels: Parcel[], w
     sales,
     receipts: summary.income - sales,
     revenue: summary.income,
-    costs: summary.cashOut.total,
-    profit: summary.balance,
-    margin: pctOf(summary.balance, summary.income),
+    costs,
+    allocated,
+    profit,
+    margin: pctOf(profit, summary.income),
     withdrawals: w,
-    cashLeft: summary.balance - w,
+    cashLeft: profit - w,
   };
 }
 
@@ -101,11 +117,13 @@ export function compareBusiness(
   month: Month,
   parcels: Parcel[],
   withdrawals: Expense[],
-  current: BusinessMonth = businessMonth(d, month, parcels, withdrawals),
+  current?: BusinessMonth,
+  allocation: AllocationFn = NO_ALLOCATION,
 ): BusinessComparison {
-  const prev = businessMonth(d, addMonths(month, -1), parcels, withdrawals);
+  current ??= businessMonth(d, month, parcels, withdrawals, allocation);
+  const prev = businessMonth(d, addMonths(month, -1), parcels, withdrawals, allocation);
   const window = [1, 2, 3]
-    .map((n) => businessMonth(d, addMonths(month, -n), parcels, withdrawals))
+    .map((n) => businessMonth(d, addMonths(month, -n), parcels, withdrawals, allocation))
     .filter((m) => m.revenue > 0 || m.costs > 0);
   const avg = (fn: (m: BusinessMonth) => number) =>
     window.length ? Math.round(window.reduce((s, m) => s + fn(m), 0) / window.length) : 0;
@@ -126,8 +144,11 @@ export function businessHistory(
   parcels: Parcel[],
   withdrawals: Expense[],
   n = 6,
+  allocation: AllocationFn = NO_ALLOCATION,
 ): BusinessMonth[] {
-  return Array.from({ length: n }, (_, i) => businessMonth(d, addMonths(month, i - (n - 1)), parcels, withdrawals));
+  return Array.from({ length: n }, (_, i) =>
+    businessMonth(d, addMonths(month, i - (n - 1)), parcels, withdrawals, allocation),
+  );
 }
 
 const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];

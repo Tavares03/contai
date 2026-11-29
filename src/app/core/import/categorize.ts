@@ -1,7 +1,7 @@
 /**
  * Nomes do extrato: normalização, nomes salvos pelo usuário e palavras conhecidas.
  */
-import type { Category, CategoryRule, SpaceId } from '../models';
+import { businessCategoryId, PESSOAL as PESSOAL_SPACE, type Category, type CategoryRule, type SpaceId } from '../models';
 
 /** Maiúsculas, sem acento, espaços únicos. */
 export function normalizeText(text: string): string {
@@ -131,55 +131,69 @@ const PESSOAL: Hint[] = [
 ];
 
 const NEGOCIO: Hint[] = [
+  // Categorias que só alguns modelos têm (comida, serviços, loja): vêm antes das gerais.
+  { ids: ['bebidas'], name: /BEBIDA/, words: /AMBEV|COCA ?COLA|HEINEKEN|BEBIDAS|REFRIGERANTE|FEMSA|SOLAR BR/ },
+  { ids: ['embalagens'], name: /EMBALAG/, words: /EMBALAG|DESCARTAV|SACOLA/ },
   {
-    ids: ['cat-n-ferramentas'],
+    ids: ['apps'],
+    name: /TAXA.*(APP|MAQUIN)|MAQUININHA|MARKETPLACE/,
+    words: /\bSTONE\b|CIELO|PAGSEGURO|SUMUP|GETNET|REDE ?CARD|IFOOD.*(TAXA|MENSALIDADE)/,
+  },
+  { ids: ['contador'], name: /CONTADOR|CONTABIL/, words: /CONTABIL|CONTADOR|CONTABILIZEI|AGILIZE/ },
+  { ids: ['equipamentos'], name: /EQUIPAMENT/, words: /KABUM|PICHAU|TERABYTE|APPLE STORE|\bDELL\b|LENOVO|LOGITECH/ },
+  { ids: ['cursos'], name: /CURSO|LIVRO/, words: /UDEMY|ALURA|ROCKETSEAT|COURSERA|LIVRAR|KINDLE|HOTMART/ },
+  {
+    ids: ['ferramentas'],
     name: /FERRAMENT|ASSINAT|SOFTWARE|SISTEMA/,
     words:
       /ANTHROPIC|CLAUDE|OPENAI|CHATGPT|GITHUB|GITLAB|VERCEL|NETLIFY|HEROKU|DIGITALOCEAN|\bAWS\b|AMAZON WEB|GOOGLE ?CLOUD|\bGCP\b|GOOGLE ?WORKSPACE|GSUITE|MICROSOFT|AZURE|OFFICE ?365|ADOBE|CANVA|FIGMA|NOTION|SLACK|\bZOOM\b|JETBRAINS|CURSOR|LINEAR|ATLASSIAN|\bJIRA\b|HOSTINGER|HOSTGATOR|LOCAWEB|REGISTRO\.?BR|GODADDY|CLOUDFLARE|SUPABASE|FIREBASE|DROPBOX|GOOGLE ONE|CONTABIL|CONTADOR|CONTABILIZEI|AGILIZE|\bASAAS\b|\bBLING\b|\bOMIE\b|CONTA AZUL|SAIPOS|GOOMER|ANOTA ?AI|CARDAPIO|STONE|CIELO|PAGSEGURO|SUMUP/,
   },
   {
-    ids: ['cat-n-insumos'],
+    ids: ['insumos'],
     name: /INSUMO|MERCADOR|ESTOQUE|MATERIA/,
     words:
       /ATACAD|ASSAI|\bMAKRO\b|SAMS CLUB|\bTENDA\b|ACOUGUE|FRIGORIF|CARNES|HORTIFRUTI|SACOLAO|DISTRIBUID|BEBIDAS|AMBEV|COCA ?COLA|EMBALAG|DESCARTAV|SUPERMERC|\bMERCADO\b|PADARIA|LATICIN|PAPELARIA|FORNECED/,
     not: /MERCADO ?(LIVRE|PAGO)|MERCADOLIVRE|MERCADOPAGO/,
   },
-  { ids: ['cat-n-aluguel'], name: /ALUGUEL|IMOVEL/, words: /ALUGUEL|CONDOMIN|\bIPTU\b/ },
+  { ids: ['aluguel'], name: /ALUGUEL|IMOVEL/, words: /ALUGUEL|CONDOMIN|\bIPTU\b/ },
   {
-    ids: ['cat-n-contas'],
+    ids: ['contas'],
     name: /CONTAS|LUZ|AGUA|INTERNET/,
     words: /\bENEL\b|LIGHT S|CEMIG|COPEL|CPFL|CELESC|EQUATORIAL|ENERGISA|NEOENERGIA|SABESP|CEDAE|COPASA|SANEPAR|COMGAS|\bCLARO\b|\bVIVO\b|\bTIM\b|\bOI\b|INTERNET|TELEFON|ENERGIA ELET/,
   },
   {
-    ids: ['cat-n-impostos'],
+    ids: ['impostos'],
     name: /IMPOST|TAXA|TRIBUT/,
     words: /PGTO DAS\b|PAGAMENTO DAS\b|\bDAS ?-? ?(MEI|SIMPLES)|SIMPLES NAC|\bDARF\b|\bINSS\b|\bISS\b|\bICMS\b|RECEITA FED|PREFEITURA|TARIFA|ANUIDADE|\bIOF\b|JUROS|ALVARA/,
   },
   {
-    ids: ['cat-n-marketing'],
+    ids: ['marketing'],
     name: /MARKETING|PROPAGAND|ANUNCI/,
     words: /FACEBK|FACEBOOK|META ADS|META PLATF|INSTAGRAM|GOOGLE ?\*?ADS|TIKTOK|LINKEDIN|GRAFICA|PANFLET|IMPULSION/,
   },
   {
-    ids: ['cat-n-entrega'],
+    ids: ['entrega'],
     name: /ENTREGA|TRANSPORT|FRETE/,
     words: /\bUBER\b|\b99 ?APP\b|LALAMOVE|LOGGI|CORREIOS|JADLOG|MOTOBOY|\bPOSTO\b|COMBUST|\bSHELL\b|IPIRANGA|PETROBRAS|ESTACION|PEDAGIO|SEM PARAR|VELOE|FRETE/,
   },
   {
-    ids: ['cat-n-manutencao'],
+    ids: ['manutencao'],
     name: /MANUTEN|REPARO|CONSERT/,
     words: /MANUTEN|ASSIST.*TECN|REFRIGERA|ELETRIC|ENCANAD|LEROY|TELHA NORTE|FERRAGEN|MATERIAIS DE CONST|CONSERTO/,
   },
-  { ids: ['cat-n-equipe'], name: /EQUIPE|FUNCION|SALARIO|FOLHA/, words: /SALARIO|FOLHA DE PAG|VALE ?TRANSP|VALE ?REFEI|\bFGTS\b|DIARISTA|FREELA/ },
+  { ids: ['equipe'], name: /EQUIPE|FUNCION|SALARIO|FOLHA/, words: /SALARIO|FOLHA DE PAG|VALE ?TRANSP|VALE ?REFEI|\bFGTS\b|DIARISTA|FREELA/ },
 ];
 
 /** Categoria pelas palavras conhecidas, só entre as categorias ativas do espaço. */
 export function guessCategory(text: string, categories: Category[], space: SpaceId): string | null {
   const t = normalizeText(text);
   const active = categories.filter((c) => !c.archived);
-  for (const hint of space === 'negocio' ? NEGOCIO : PESSOAL) {
+  const business = space !== PESSOAL_SPACE;
+  for (const hint of business ? NEGOCIO : PESSOAL) {
     if (hint.not?.test(t) || !hint.words.test(t)) continue;
-    const byId = hint.ids.map((id) => active.find((c) => c.id === id)).find(Boolean);
+    // Nos negócios os ids são "chaves" do modelo (insumos, aluguel…), montados com o id do negócio.
+    const ids = business ? hint.ids.map((k) => businessCategoryId(space, k)) : hint.ids;
+    const byId = ids.map((id) => active.find((c) => c.id === id)).find(Boolean);
     if (byId) return byId.id;
     const byName = active.find((c) => hint.name.test(normalizeText(c.name)));
     if (byName) return byName.id;

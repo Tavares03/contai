@@ -66,7 +66,11 @@ export class ImportPage {
   protected readonly showMapping = signal(false);
   protected readonly flip = signal(false);
   /** Mudanças do usuário por linha. */
-  protected readonly edits = signal<Record<string, { include?: boolean; categoryId?: string; remember?: boolean }>>({});
+  protected readonly edits = signal<
+    Record<string, { include?: boolean; categoryId?: string; remember?: boolean; brandId?: string | null }>
+  >({});
+  /** Marca do arquivo inteiro (negócio com marcas); null = Geral. */
+  protected readonly fileBrand = signal<string | null>(this.state.defaultBrandId());
   protected readonly openGroups = signal<Record<string, boolean>>({});
 
   protected readonly creditCards = computed(() => this.state.activeCards().filter((c) => c.hasCredit));
@@ -76,8 +80,9 @@ export class ImportPage {
   protected readonly source = computed<ImportSource | null>(() => {
     const choice = this.sourceChoice();
     if (!choice) return null;
-    if (choice === 'conta') return { kind: 'conta', cardId: this.debitCardId() };
-    return { kind: 'cartao', cardId: choice };
+    const brandId = this.state.brands().length ? this.fileBrand() : null;
+    if (choice === 'conta') return { kind: 'conta', cardId: this.debitCardId(), brandId };
+    return { kind: 'cartao', cardId: choice, brandId };
   });
 
   protected readonly csvPreview = computed(() => {
@@ -114,6 +119,7 @@ export class ImportPage {
       incomes: this.state.incomes(),
       rules: this.state.rules(),
       categories: this.state.categories(),
+      brands: this.state.brands(),
       expensesPositive: this.flip() ? !this.autoPositive() : this.autoPositive(),
     });
   });
@@ -128,6 +134,7 @@ export class ImportPage {
       return {
         ...r,
         include: x.include ?? r.include,
+        brandId: x.brandId !== undefined ? x.brandId : r.brandId,
         categoryId,
         categorySource: x.categoryId ? 'manual' : r.categorySource,
         remember: !!x.categoryId && x.categoryId !== PENDING_CATEGORY_ID && !!r.key && (x.remember ?? true),
@@ -323,6 +330,19 @@ export class ImportPage {
     this.edits.update((m) => ({ ...m, [r.uid]: { ...m[r.uid], categoryId, include: m[r.uid]?.include ?? true } }));
   }
 
+  protected setRowBrand(r: ImportRow, value: string) {
+    this.edits.update((m) => ({ ...m, [r.uid]: { ...m[r.uid], brandId: value || null } }));
+  }
+
+  protected setFileBrand(value: string) {
+    this.fileBrand.set(value || null);
+    this.edits.set({});
+  }
+
+  protected brandName(id: string | null): string {
+    return id ? (this.state.brands().find((b) => b.id === id)?.name ?? 'Geral') : 'Geral';
+  }
+
   protected setRemember(r: ImportRow, remember: boolean) {
     this.edits.update((m) => ({ ...m, [r.uid]: { ...m[r.uid], remember } }));
   }
@@ -346,9 +366,14 @@ export class ImportPage {
     }
     this.state.importEntries(expenses, incomes, linked);
     // Nomes que o usuário pediu para lembrar.
-    const remembered = new Map<string, string>();
-    for (const r of rows) if (r.include && r.remember && r.key) remembered.set(r.key, r.categoryId);
-    for (const [key, categoryId] of remembered) this.state.saveRule(key, categoryId, null);
+    // O nome lembrado guarda a marca só quando ela é diferente da marca do arquivo.
+    const remembered = new Map<string, { categoryId: string; brandId: string | null }>();
+    for (const r of rows) {
+      if (!r.include || !r.remember || !r.key) continue;
+      const brand = r.brandId && r.brandId !== (src.brandId ?? null) ? r.brandId : null;
+      remembered.set(r.key, { categoryId: r.categoryId, brandId: brand });
+    }
+    for (const [key, v] of remembered) this.state.saveRule(key, v.categoryId, null, undefined, v.brandId);
 
     const pending = expenses.filter((e) => e.pending).length;
     const parts = [`${expenses.length} ${expenses.length === 1 ? this.words().expense : this.words().expenses}`];

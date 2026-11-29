@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { monthName, shortMonthLabel, todayISO } from '../../core/dates';
 import { cardUsage } from '../../core/finance/cards';
+import { brandBreakdown } from '../../core/finance/brands';
 import { businessHistory, businessInsights, businessMonth, compareBusiness, salesStats } from '../../core/finance/business';
 import { compareMonth, history, insights } from '../../core/finance/compare';
 import { goalStatus } from '../../core/finance/goals';
@@ -17,12 +18,13 @@ import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { PageHead } from '../../ui/page-head';
 import { ProgressBar } from '../../ui/progress-bar';
+import { BrandFilter } from '../../ui/brand-filter';
 import { SpaceSwitch } from '../../ui/space-switch';
 
 @Component({
   selector: 'app-report',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, MonthSwitcher, BarChart, Icon, BrlPipe, PctPipe, ProgressBar, RouterLink, SpaceSwitch],
+  imports: [PageHead, MonthSwitcher, BarChart, Icon, BrlPipe, PctPipe, ProgressBar, RouterLink, SpaceSwitch, BrandFilter],
   templateUrl: './report.html',
   styleUrl: './report.scss',
 })
@@ -49,14 +51,41 @@ export class ReportPage {
 
   // ---------- Negócio ----------
   protected readonly bizMonth = computed(() =>
-    this.biz() ? businessMonth(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals()) : null,
+    this.biz()
+      ? businessMonth(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals(), this.state.allocation())
+      : null,
   );
   protected readonly bizCompare = computed(() => {
     const cur = this.bizMonth();
     return cur
-      ? compareBusiness(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals(), cur)
+      ? compareBusiness(
+          this.state.data(),
+          this.ms.month(),
+          this.state.calcParcels(),
+          this.state.withdrawals(),
+          cur,
+          this.state.allocation(),
+        )
       : null;
   });
+
+  // ---------- Marcas ----------
+  /** Resultado de cada marca no mês (com os custos gerais divididos). */
+  protected readonly brandBreakdown = computed(() =>
+    this.biz() && this.state.brands().length
+      ? brandBreakdown(this.state.businessData(), this.ms.month(), this.state.brands())
+      : null,
+  );
+  protected readonly showBrands = computed(() => !!this.brandBreakdown() && this.state.brandFilter() === 'todas');
+  protected readonly isGeneral = computed(() => this.biz() && this.state.brandFilter() === 'geral');
+  protected readonly showGeneralSplit = computed(() => !!this.brandBreakdown() && this.state.brandFilter() === 'geral');
+  protected readonly maxBrandRevenue = computed(() =>
+    Math.max(1, ...(this.brandBreakdown()?.rows.map((r) => r.revenue) ?? [1])),
+  );
+  protected pickBrand(id: string) {
+    this.state.setBrandFilter(id);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
   protected readonly stats = computed(() => salesStats(this.state.sales(), this.ms.month()));
 
   /** Entradas do mês: no Negócio as vendas do dia aparecem somadas numa linha só. */
@@ -80,6 +109,8 @@ export class ReportPage {
   });
 
   protected readonly phrases = computed(() => {
+    // Em "Gerais" não há vendas: frases de lucro e prejuízo confundiriam.
+    if (this.isGeneral()) return [];
     const b = this.bizMonth();
     const c = this.bizCompare();
     if (b && c) {
@@ -129,7 +160,14 @@ export class ReportPage {
 
   protected readonly historyItems = computed<BarItem[]>(() => {
     if (this.biz()) {
-      return businessHistory(this.state.data(), this.ms.month(), this.state.calcParcels(), this.state.withdrawals()).map((h) => ({
+      return businessHistory(
+        this.state.data(),
+        this.ms.month(),
+        this.state.calcParcels(),
+        this.state.withdrawals(),
+        6,
+        this.state.allocation(),
+      ).map((h) => ({
         key: h.month,
         label: shortMonthLabel(h.month),
         value: h.costs,
@@ -157,7 +195,7 @@ export class ReportPage {
     const usages = new Map(
       this.state.activeCards()
         .filter((c) => c.hasCredit)
-        .map((c) => [c.id, cardUsage(c, this.state.parcels(), today)]),
+        .map((c) => [c.id, cardUsage(c, this.state.cardParcels(), today)]),
     );
     return goalStatus(this.state.data(), this.summary(), usages);
   });

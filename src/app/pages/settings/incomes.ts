@@ -113,9 +113,16 @@ export class IncomesPage {
           startMonth: this.month(),
           endMonth: null,
           history: [{ from: this.month(), amount: this.amount() }],
+          brandId: this.state.defaultBrandId(),
         });
       } else {
-        this.state.saveIncome({ name: this.name(), kind: 'avulsa', month: this.month(), amount: this.amount() });
+        this.state.saveIncome({
+          name: this.name(),
+          kind: 'avulsa',
+          month: this.month(),
+          amount: this.amount(),
+          brandId: this.state.defaultBrandId(),
+        });
       }
       this.toast.show('Renda adicionada');
     } else if (edit.kind === 'avulsa') {

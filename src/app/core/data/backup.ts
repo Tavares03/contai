@@ -1,6 +1,7 @@
 import {
   DEFAULT_LOOK,
   PAYMENT_METHODS,
+  type Business,
   type BusinessSettings,
   type Card,
   type Category,
@@ -27,8 +28,13 @@ export interface BackupFile {
     /** A partir dos gastos fixos e do Negócio (backups antigos não têm). */
     recurring?: RecurringExpense[];
     rules?: CategoryRule[];
+    /** Formato de quando havia um negócio só (lido, não é mais gravado). */
     businessGoals?: Goals;
     business?: BusinessSettings;
+    /** Vários negócios, com marcas. */
+    businesses?: Business[];
+    /** Metas de cada negócio ("goals-{id}"). */
+    spaceGoals?: Goals[];
   };
 }
 
@@ -69,8 +75,9 @@ export function readLocalBackup(storage: Storage, prefix = 'contai.v1.'): Backup
         mascot: settings.find((s) => s['id'] === 'mascot'),
         recurring: list('recurring'),
         rules: list('rules'),
-        businessGoals: settings.find((s) => s['id'] === 'goals-negocio'),
         business: settings.find((s) => s['id'] === 'business'),
+        businesses: list('businesses'),
+        spaceGoals: settings.filter((s) => typeof s['id'] === 'string' && s['id'].startsWith('goals-')),
       },
     });
   } catch {
@@ -126,6 +133,15 @@ export function validateBackup(json: unknown): BackupFile {
   };
   const recurring = optionalList<RecurringExpense>('recurring', 'gastos fixos');
   const rules = optionalList<CategoryRule>('rules', 'nomes do extrato');
+  const businesses = optionalList<Business>('businesses', 'negócios')?.map((x) => ({
+    ...x,
+    brands: Array.isArray(x.brands) ? x.brands : [],
+  }));
+  const spaceGoals = Array.isArray(d['spaceGoals'])
+    ? (d['spaceGoals'] as unknown[])
+        .filter((g): g is Record<string, unknown> => isObj(g) && typeof g['id'] === 'string' && g['id'].startsWith('goals-'))
+        .map((g) => readGoals(g, { ...DEFAULT_GOALS, id: g['id'] as string }))
+    : undefined;
   const b = d['business'];
   const business: BusinessSettings | undefined = isObj(b)
     ? { id: 'business', enabled: b['enabled'] === true, name: typeof b['name'] === 'string' ? b['name'] : 'Meu negócio' }
@@ -145,6 +161,8 @@ export function validateBackup(json: unknown): BackupFile {
       ...(rules ? { rules } : {}),
       ...(isObj(d['businessGoals']) ? { businessGoals: readGoals(d['businessGoals'], DEFAULT_BUSINESS_GOALS) } : {}),
       ...(business ? { business } : {}),
+      ...(businesses ? { businesses } : {}),
+      ...(spaceGoals?.length ? { spaceGoals } : {}),
     },
   };
 }

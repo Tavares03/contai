@@ -57,6 +57,18 @@ type Mode = { kind: 'closed' } | { kind: 'new' } | { kind: 'edit'; id: string };
             }
           </div>
 
+          @if (state.brands().length) {
+            <div class="field">
+              <label for="fx-brand">Marca</label>
+              <select id="fx-brand" class="input" (change)="brandId.set($any($event.target).value || null)">
+                <option value="" [selected]="!brandId()">Geral (dividido entre as marcas)</option>
+                @for (b of state.brands(); track b.id) {
+                  <option [value]="b.id" [selected]="b.id === brandId()">{{ b.name }}</option>
+                }
+              </select>
+            </div>
+          }
+
           <div class="field">
             <label for="fx-cat">Categoria</label>
             <select id="fx-cat" class="input" (change)="categoryId.set($any($event.target).value)">
@@ -242,6 +254,7 @@ export class RecurringPage {
   protected readonly cardId = signal<string | null>(null);
   protected readonly day = signal(5);
   protected readonly startMonth = signal(this.now);
+  protected readonly brandId = signal<string | null>(null);
   protected readonly submitted = signal(false);
 
   private readonly cats = computed(() => byId(this.state.categories()));
@@ -268,7 +281,9 @@ export class RecurringPage {
     const how = card ? `${METHOD_LABEL[r.method]} ${card}` : METHOD_LABEL[r.method];
     const next = nextOccurrence(r, todayISO());
     const when = next ? `próximo: ${dayLabel(next).replace(/^\w/, (c) => c.toLowerCase())}` : 'encerrado';
-    return `Dia ${r.day} · ${how} · ${when}`;
+    const brands = this.state.currentBusiness()?.brands ?? [];
+    const brand = brands.length ? ` · ${r.brandId ? (brands.find((b) => b.id === r.brandId)?.name ?? 'Marca arquivada') : 'Geral'}` : '';
+    return `Dia ${r.day} · ${how} · ${when}${brand}`;
   }
 
   protected setMethod(m: PaymentMethod) {
@@ -288,6 +303,7 @@ export class RecurringPage {
     this.cardId.set(null);
     this.day.set(Math.min(28, new Date().getDate()));
     this.startMonth.set(this.now);
+    this.brandId.set(this.state.defaultBrandId());
     this.submitted.set(false);
   }
 
@@ -300,6 +316,7 @@ export class RecurringPage {
     this.cardId.set(r.cardId ?? null);
     this.day.set(r.day);
     this.startMonth.set(r.startMonth);
+    this.brandId.set(r.brandId ?? null);
     this.submitted.set(false);
   }
 
@@ -322,6 +339,7 @@ export class RecurringPage {
       cardId: this.cardId(),
       day: this.day(),
       startMonth: this.startMonth(),
+      brandId: this.brandId(),
       endMonth: edit?.endMonth ?? null,
       // Mudou o começo para antes do que já foi lançado: deixa lançar os meses que faltam.
       ...(edit && this.startMonth() < edit.startMonth ? { lastMonth: null } : {}),

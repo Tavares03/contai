@@ -46,6 +46,7 @@ export function occurrenceExpense(r: RecurringExpense, month: Month, date: ISODa
     installments: 1,
     createdAt: now,
     recurringId: r.id,
-    ...(r.space === 'negocio' ? { space: 'negocio' as const } : {}),
+    ...(r.space ? { space: r.space } : {}),
+    ...(r.space && r.brandId ? { brandId: r.brandId } : {}),
   };
 }

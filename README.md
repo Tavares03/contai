@@ -24,7 +24,9 @@ Quem acompanha o seu mês é o **Pipo**, o pintinho do ovo de ouro. Ele fica fel
 - **Rendas** fixas, que se repetem todo mês, e avulsas, só no mês em que entraram.
 - **Gastos fixos** (aluguel, internet, assinaturas) que entram sozinhos no dia escolhido de cada mês.
 - **Importar extrato** em OFX ou CSV, lido no próprio aparelho: categoriza o que reconhece, deixa o resto **pendente** e lembra os nomes estranhos do extrato que você categorizar (o estacionamento que aparece como `PG *GUILHERME 8273645` vira "Estacionamento" nas próximas).
-- **Negócio**: um segundo espaço, separado do pessoal, com vendas do dia, custos (inclusive fixos), lucro do mês comparado com os anteriores e retiradas que viram renda no Pessoal.
+- **Negócios**: espaços separados do pessoal (a hamburgueria, a pizzaria, os freelas), cada um com vendas do dia, custos (inclusive fixos), lucro do mês comparado com os anteriores e retiradas que viram renda no Pessoal. Ao criar, um modelo (Comida, Serviços, Loja, Geral) já traz as categorias certas.
+- **Marcas** dentro de um negócio (hamburgueria de carne e de frango no mesmo lugar): filtro por marca em todas as telas e lucro de cada uma, com os custos gerais divididos pelo que cada marca vendeu.
+- **Visão geral dos negócios**: todos lado a lado no mês, com o total.
 - **Cartões** com limite, fechamento, vencimento e faturas, incluindo compras parceladas.
 - **Relatório mensal** com % da renda por categoria, formas de pagamento, cartões e comparação com os meses anteriores.
 - **Metas** de teto por categoria, de uso do limite de cada cartão e de quanto guardar da renda.
@@ -53,6 +55,7 @@ Requer Node.js 22.22 ou mais novo.
 npm install
 npm start          # http://localhost:4200
 npm test -- --watch=false
+npm run start:local   # http://localhost:4301, sem login e sem tocar na sua conta
 ```
 
 Sem o Firebase configurado, o app roda em **modo local**: os dados ficam só no navegador do aparelho.
@@ -85,6 +88,7 @@ Cada push na `main` roda os testes, compila e publica no GitHub Pages pelo workf
 - **Extrato:** reimportar o mesmo período não duplica. Gasto lançado à mão com o mesmo valor e data até 3 dias de diferença fica de fora. "Parcela 3/10" vira a compra inteira de 10x, com data da 1ª parcela. Pagamento de fatura, investimentos, saques e créditos do cartão são ignorados.
 - **Pendente:** gasto do extrato sem categoria conta nos totais como "Pendente" até você escolher a categoria.
 - **Negócio:** lucro = tudo o que entrou (vendas + receitas) − saídas do mês. A categoria **Retirada (pró-labore)** não conta como custo: aparece como "ficou no caixa" e entra como renda no Pessoal no mês da retirada.
+- **Marcas:** custo sem marca é **Geral** e é dividido entre as marcas pela parte de cada uma no que entrou no mês (sem vendas, divide igual). Lucro da marca = entradas da marca − saídas da marca − a parte dela nos gerais. A soma das marcas dá o lucro do negócio.
 
 ## Estrutura do código
 

@@ -12,6 +12,7 @@ import { Icon } from '../../ui/icon';
 import { BrlPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { PageHead } from '../../ui/page-head';
+import { BrandFilter } from '../../ui/brand-filter';
 import { SpaceSwitch } from '../../ui/space-switch';
 
 interface Group {
@@ -24,7 +25,7 @@ interface Group {
 @Component({
   selector: 'app-expenses',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe, SpaceSwitch],
+  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe, SpaceSwitch, BrandFilter],
   templateUrl: './expenses.html',
   styleUrl: './expenses.scss',
 })
@@ -109,9 +110,18 @@ export class ExpensesPage {
     const parts: string[] = [];
     if (p.count > 1) parts.push(`${p.index + 1}/${p.count} de ${formatBRL(e.amount)}`);
     parts.push(this.category(e.categoryId).name);
+    // Com marcas e sem uma marca filtrada, mostra de qual marca é (ou Geral).
+    if (this.state.brands().length && !this.state.activeBrand()) {
+      parts.push(this.brandName(e.brandId));
+    }
     const card = e.cardId ? this.cardsById().get(e.cardId) : undefined;
     parts.push(card ? `${METHOD_LABEL[e.method]} ${card.name}` : METHOD_LABEL[e.method]);
     return parts.join(' · ');
+  }
+
+  private readonly brandsById = computed(() => byId(this.state.currentBusiness()?.brands ?? []));
+  protected brandName(id?: string | null): string {
+    return id ? (this.brandsById().get(id)?.name ?? 'Marca arquivada') : 'Geral';
   }
 
   protected clear() {

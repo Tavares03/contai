@@ -450,3 +450,35 @@
     color: var(--muted);
   }
 }
+
+/* ---------- Por marca (negócio) ---------- */
+.brands {
+  margin-bottom: 20px;
+}
+
+.brand-row {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+li:last-child .brand-row {
+  border-bottom: 0;
+}
+
+.b-dot {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 999px;
+  margin: 0 6px;
+}
+
+.brand-row .neg {
+  color: var(--neg);
+}

@@ -122,3 +122,45 @@ Unitários para: leitura de OFX e CSV (formatos de Nubank, Inter, Itaú/genéric
 - No Negócio, a aba Cartões da barra inferior vira **Vendas** (os cartões continuam no Início e em Ajustes).
 - Entradas do extrato no Pessoal vêm desmarcadas (o salário normalmente já é renda fixa).
 - Saque é ignorado por padrão (o gasto em dinheiro é lançado à mão).
+
+---
+
+## 11. Vários negócios e marcas (adendo, 2026-11-29)
+
+O usuário escolheu ter os dois níveis:
+
+- **Marcas** dentro de um negócio: várias marcas que saem do mesmo lugar (hamburgueria de carne, de frango…), com custos em comum.
+- **Vários negócios**: lugares de fato separados (a pizzaria em outro endereço, uma loja de roupa), cada um com cartões, categorias, metas e relatório próprios.
+
+Ele também pediu um seletor que continue limpo com Pessoal + 4 negócios, e marcas fáceis de filtrar no relatório.
+
+### Abordagens consideradas
+
+| Abordagem | Prós | Contras |
+|---|---|---|
+| Marcas como etiqueta (`brandId`) em vendas e custos (escolhida) | "Todas" junta tudo, uma marca separa; custos sem marca viram "Gerais" e são divididos | Toda conta do negócio precisa saber filtrar por marca |
+| Marcas como negócios separados | Nada novo no modelo | Custo da cozinha comum teria que ser dividido à mão |
+| Negócios: campo `space` passa a guardar o id do negócio (escolhida) | Reaproveita tudo o que o Negócio único já faz | Ids de categoria e metas passam a depender do negócio |
+
+### Modelo
+
+- Coleção nova `businesses`: `{ id, name, icon, color, template, order, brands[], archived, createdAt }`. Marca: `{ id, name, color, archived }`.
+- O primeiro negócio continua com id `negocio` (o `settings/business` antigo é migrado para a coleção na primeira carga).
+- `space` = id do negócio (sem o campo = Pessoal). `brandId` opcional em gastos, rendas/vendas, gastos fixos e nomes do extrato; sem marca = **Geral**.
+- Categorias de um negócio novo: `cat-{id}-{chave}`; o primeiro mantém `cat-n-{chave}`. A retirada de cada negócio é `…-retirada`.
+- Metas: `settings/goals-{id}`.
+- Modelos de categorias ao criar: **Comida** (restaurante, hamburgueria, pizzaria), **Serviços** (freelancer, consultoria, programador), **Loja** e **Geral**.
+
+### Regras de marca
+
+- Custos sem marca (Gerais) são divididos entre as marcas pela parte de cada uma no que entrou no mês. Sem vendas no mês, a divisão é igual.
+- Lucro da marca = o que entrou na marca − saídas da marca − a parte dela nos custos gerais.
+- O filtro de marca (Todas, cada marca, Gerais) vale para Início, Custos, Vendas e Relatório, e fica lembrado no aparelho, por negócio.
+- Ao lançar, a marca vem do filtro ativo; sem filtro, venda usa a última marca usada e custo vem como Geral.
+- No extrato, o arquivo inteiro pode ser de uma marca, e cada linha pode ser trocada. Um nome salvo pode lembrar a marca junto com a categoria.
+
+### Seletor de espaço
+
+- Pessoal + 1 negócio: o botão de duas opções de hoje (um toque).
+- 2 negócios ou mais: um botão com o espaço atual (emoji, nome e ▾) que abre uma lista. Cada item mostra o resultado do mês (sobra ou lucro), as marcas e os atalhos **Visão geral dos negócios**, **Novo negócio** e **Gerenciar**.
+- **Visão geral dos negócios** (`/negocios`): o que entrou, saídas, lucro e margem de cada negócio no mês, mais o total.

@@ -188,50 +188,85 @@ describe('FinanceStateService', () => {
     expect(b.data.categories).toHaveLength(DEFAULT_CATEGORIES.length);
   });
 
-  // ---------- Negócio, fixos e extrato ----------
-  function emitAll(store: OfflineStore, settings: { id: string }[] = []) {
+  // ---------- Negócios, marcas, fixos e extrato ----------
+  function emitAll(store: OfflineStore, settings: { id: string }[] = [], businesses: { id: string }[] = []) {
     store.emit('categories', DEFAULT_CATEGORIES, true);
     for (const c of ['cards', 'expenses', 'incomes', 'recurring', 'rules'] as const) store.emit(c, [], true);
+    store.emit('businesses', businesses, true);
     store.emit('settings', settings, true);
   }
 
-  it('Negócio separa os dados: cada espaço vê só os seus', () => {
+  const biz = (state: FinanceStateService, name: string, brands: string[] = []) =>
+    state.createBusiness({ name, icon: '🍔', color: '#eb6834', template: 'comida', brands });
+
+  it('cada negócio é um espaço separado, com categorias do modelo escolhido', () => {
     const { state, store } = setup();
     emitAll(store);
-    state.enableBusiness('Hamburgueria');
-    expect(state.business()).toMatchObject({ enabled: true, name: 'Hamburgueria' });
-    expect(state.categories().every((c) => !c.space)).toBe(true);
+    const burger = biz(state, 'Grupo Burger');
+    const pizza = state.createBusiness({ name: 'Pizzaria', icon: '🍕', color: '#2a78d6', template: 'comida' });
+    expect(state.businesses().map((b) => b.name)).toEqual(['Grupo Burger', 'Pizzaria']);
 
     state.saveExpense({ description: 'Almoço', amount: 3000, date: '2026-11-10', categoryId: 'cat-comida', method: 'pix', installments: 1 });
-    state.setSpace('negocio');
-    expect(state.categories().some((c) => c.id === 'cat-n-retirada')).toBe(true);
-    expect(state.expenses()).toHaveLength(0);
-    state.saveExpense({ description: 'Carne', amount: 50000, date: '2026-11-10', categoryId: 'cat-n-insumos', method: 'pix', installments: 1 });
-    expect(state.expenses().map((e) => [e.description, e.space])).toEqual([['Carne', 'negocio']]);
+    state.setSpace(burger);
+    expect(state.categories().some((c) => c.id === `cat-${burger}-retirada`)).toBe(true);
+    expect(state.categories().some((c) => c.id === `cat-${burger}-bebidas`)).toBe(true);
+    state.saveExpense({ description: 'Carne', amount: 50000, date: '2026-11-10', categoryId: `cat-${burger}-insumos`, method: 'pix', installments: 1 });
+    state.setSpace(pizza);
+    state.saveExpense({ description: 'Queijo', amount: 20000, date: '2026-11-10', categoryId: `cat-${pizza}-insumos`, method: 'pix', installments: 1 });
 
+    expect(state.expenses().map((e) => e.description)).toEqual(['Queijo']);
+    state.setSpace(burger);
+    expect(state.expenses().map((e) => [e.description, e.space])).toEqual([['Carne', burger]]);
     state.setSpace('pessoal');
     expect(state.expenses().map((e) => e.description)).toEqual(['Almoço']);
     expect(state.expenses()[0].space).toBeUndefined();
   });
 
-  it('desligar o Negócio volta para o Pessoal sem apagar nada', () => {
+  it('resultado de cada espaço no mês (para o seletor e a visão geral)', () => {
     const { state, store } = setup();
     emitAll(store);
-    state.enableBusiness('Loja');
-    state.setSpace('negocio');
+    const a = biz(state, 'A');
+    const b = biz(state, 'B');
+    state.setSpace(a);
     state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-10', amount: 100000 });
-    state.disableBusiness();
-    expect(state.space()).toBe('pessoal');
-    expect(state.exportBackup().data.incomes.some((i) => i.kind === 'venda' && i.space === 'negocio')).toBe(true);
+    state.saveExpense({ description: 'x', amount: 30000, date: '2026-11-10', categoryId: `cat-${a}-insumos`, method: 'pix', installments: 1 });
+    state.setSpace(b);
+    state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-11', amount: 50000 });
+    expect(state.spaceResult(a, '2026-11')).toMatchObject({ revenue: 100000, cashOut: 30000, result: 70000 });
+    expect(state.spaceResult(b, '2026-11')).toMatchObject({ revenue: 50000, cashOut: 0, result: 50000 });
   });
 
-  it('retirada do Negócio não é custo lá e entra como renda no Pessoal', () => {
+  it('arquivar um negócio volta para o Pessoal e não apaga nada', () => {
     const { state, store } = setup();
     emitAll(store);
-    state.enableBusiness('Loja');
+    const id = biz(state, 'Loja');
+    state.setSpace(id);
+    state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-10', amount: 100000 });
+    state.archiveBusiness(id);
+    expect(state.space()).toBe('pessoal');
+    expect(state.hasBusiness()).toBe(false);
+    expect(state.exportBackup().data.incomes.some((i) => i.kind === 'venda' && i.space === id)).toBe(true);
+    state.restoreBusiness(id);
+    expect(state.businesses().map((b) => b.id)).toEqual([id]);
+  });
+
+  it('o negócio do formato antigo (um só) continua funcionando e é migrado', () => {
+    const { state, store } = setup();
+    emitAll(store, [{ id: 'business', enabled: true, name: 'Hamburgueria' } as { id: string }]);
+    expect(state.businesses().map((b) => [b.id, b.name])).toEqual([['negocio', 'Hamburgueria']]);
+    TestBed.tick();
+    expect(store.puts.some((p) => p.c === 'businesses' && p.item.id === 'negocio')).toBe(true);
     state.setSpace('negocio');
+    expect(state.isBusiness()).toBe(true);
+  });
+
+  it('retirada não é custo no negócio e entra como renda no Pessoal, com o nome do negócio', () => {
+    const { state, store } = setup();
+    emitAll(store);
+    const id = biz(state, 'Loja');
+    state.setSpace(id);
     state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-10', amount: 500000 });
-    state.saveExpense({ description: 'Pró-labore', amount: 200000, date: '2026-11-15', categoryId: 'cat-n-retirada', method: 'pix', installments: 1 });
+    state.saveExpense({ description: 'Pró-labore', amount: 200000, date: '2026-11-15', categoryId: `cat-${id}-retirada`, method: 'pix', installments: 1 });
     expect(state.data().expenses).toHaveLength(0);
     expect(state.parcels()).toHaveLength(1); // aparece na lista de custos
     state.setSpace('pessoal');
@@ -239,6 +274,55 @@ describe('FinanceStateService', () => {
       expect.objectContaining({ kind: 'avulsa', month: '2026-11', amount: 200000, name: 'Retiradas · Loja' }),
     ]);
     expect(state.incomes()).toHaveLength(0);
+  });
+
+  it('marcas: o filtro separa vendas e custos, e a marca recebe a parte dela dos custos gerais', () => {
+    const { state, store } = setup();
+    emitAll(store);
+    const id = biz(state, 'Grupo Burger', ['Carne', 'Frango']);
+    state.setSpace(id);
+    const [carne, frango] = state.brands();
+    state.saveIncome({ name: 'Vendas', kind: 'venda', date: '2026-11-10', amount: 900000, brandId: carne.id });
+    state.saveIncome({ name: 'Vendas', kind: 'venda', date: '2026-11-10', amount: 600000, brandId: frango.id });
+    state.saveExpense({ description: 'Carne', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-insumos`, method: 'pix', installments: 1, brandId: carne.id });
+    state.saveExpense({ description: 'Frango', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-insumos`, method: 'pix', installments: 1, brandId: frango.id });
+    state.saveExpense({ description: 'Aluguel', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-aluguel`, method: 'pix', installments: 1 });
+
+    expect(state.expenses()).toHaveLength(3);
+    state.setBrandFilter(frango.id);
+    expect(state.expenses().map((e) => e.description)).toEqual(['Frango']);
+    expect(state.sales().map((s) => s.amount)).toEqual([600000]);
+    // Frango fez 40% das vendas: leva 40% do aluguel.
+    expect(state.allocation()('2026-11')).toBe(120000);
+    state.setBrandFilter('geral');
+    expect(state.expenses().map((e) => e.description)).toEqual(['Aluguel']);
+    expect(state.allocation()('2026-11')).toBe(0);
+
+    // Lançamento novo com uma marca filtrada já vem nela.
+    state.setBrandFilter(carne.id);
+    expect(state.defaultBrandId()).toBe(carne.id);
+    // Pendentes e cartões não dependem do filtro.
+    expect(state.cardParcels()).toHaveLength(3);
+  });
+
+  it('a marca só fica guardada em lançamentos de negócio', () => {
+    const { state, store } = setup();
+    emitAll(store);
+    const id = state.saveExpense({ description: 'x', amount: 1, date: '2026-11-10', categoryId: 'cat-comida', method: 'pix', installments: 1, brandId: 'qualquer' });
+    expect(state.expenses().find((e) => e.id === id)?.brandId).toBeUndefined();
+  });
+
+  it('marcas: criar, renomear e arquivar ficam no próprio negócio', () => {
+    const { state, store } = setup();
+    emitAll(store);
+    const id = biz(state, 'Grupo');
+    const b = state.saveBrand(id, { name: 'Carne', color: '#eb6834' });
+    state.saveBrand(id, { id: b, name: 'Carne Premium', color: '#eb6834' });
+    state.setSpace(id);
+    expect(state.brands().map((x) => x.name)).toEqual(['Carne Premium']);
+    state.setBrandArchived(id, b, true);
+    expect(state.brands()).toEqual([]);
+    expect(state.allBusinesses()[0].brands[0].archived).toBe(true);
   });
 
   it('gasto fixo é lançado quando a lista chega do servidor e não volta depois de apagado', () => {
@@ -293,21 +377,21 @@ describe('FinanceStateService', () => {
     expect(state.rules()).toEqual([expect.objectContaining({ key: 'PG *GUILHERME', categoryId: 'cat-transporte', name: 'Estacionamento' })]);
   });
 
-  it('backup leva e traz fixos, nomes, metas e o Negócio', () => {
+  it('backup leva e traz fixos, nomes, metas e os negócios', () => {
     const { state, store } = setup();
     emitAll(store);
-    state.enableBusiness('Loja');
+    biz(state, 'Loja', ['Marca A']);
     state.saveRule('PG *GUILHERME', 'cat-transporte');
     state.saveRecurring({ description: 'Aluguel', amount: 1000, categoryId: 'cat-moradia', method: 'pix', day: 28, startMonth: '2026-11' });
     const b = state.exportBackup();
     expect(b.data.rules).toHaveLength(1);
     expect(b.data.recurring).toHaveLength(1);
-    expect(b.data.business?.enabled).toBe(true);
+    expect(b.data.businesses?.[0]).toMatchObject({ name: 'Loja', brands: [expect.objectContaining({ name: 'Marca A' })] });
     const other = setup();
     other.state.importBackup(b);
     const items = other.store.puts.map((p) => p.c);
     expect(items).toContain('rules');
     expect(items).toContain('recurring');
-    expect(other.store.puts.some((p) => p.c === 'settings' && p.item.id === 'business')).toBe(true);
+    expect(other.store.puts.some((p) => p.c === 'businesses')).toBe(true);
   });
 });

@@ -11,7 +11,9 @@ import { Icon } from '../../ui/icon';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
 import { MonthSwitcher } from '../../ui/month-switcher';
 import { PageHead } from '../../ui/page-head';
+import { BrandFilter } from '../../ui/brand-filter';
 import { SpaceSwitch } from '../../ui/space-switch';
+import { ThemeService } from '../../core/theme.service';
 
 interface DayGroup {
   date: string;
@@ -23,7 +25,7 @@ interface DayGroup {
 @Component({
   selector: 'app-sales',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe, PctPipe, SpaceSwitch],
+  imports: [PageHead, MonthSwitcher, Icon, RouterLink, BrlPipe, PctPipe, SpaceSwitch, BrandFilter],
   styleUrl: '../expenses/expenses.scss',
   template: `
     <div class="page">
@@ -31,6 +33,7 @@ interface DayGroup {
         <a class="btn btn-primary add" routerLink="/venda/nova"><app-icon name="plus" [size]="18" /> Venda</a>
       </app-page-head>
       <app-space-switch class="page-space" />
+      <app-brand-filter />
 
       <div class="bar">
         <app-month-switcher />
@@ -89,10 +92,12 @@ interface DayGroup {
               @for (s of g.rows; track s.id) {
                 <li>
                   <a class="row item" [routerLink]="['/venda', s.id]">
-                    <span class="cat-dot sale" aria-hidden="true"><app-icon name="store" [size]="18" /></span>
+                    <span class="cat-dot sale" aria-hidden="true" [style.--b]="brandColor(s.brandId)" [class.branded]="!!brandColor(s.brandId)">
+                      <app-icon name="store" [size]="18" />
+                    </span>
                     <span class="info">
                       <span class="title">{{ s.name }}</span>
-                      <span class="sub">{{ s.importId ? 'Do extrato' : 'Venda' }}</span>
+                      <span class="sub">{{ saleSub(s) }}</span>
                     </span>
                     <span class="amt num pos">{{ s.amount | brl }}</span>
                   </a>
@@ -165,6 +170,10 @@ interface DayGroup {
     .sale {
       background: var(--pos-bg);
       color: var(--pos);
+      &.branded {
+        background: color-mix(in srgb, var(--b) 18%, var(--surface));
+        color: var(--b);
+      }
     }
     .pos {
       color: var(--pos);
@@ -205,6 +214,22 @@ export class SalesPage {
       .sort(([a], [b]) => (a < b ? 1 : -1))
       .map(([date, rows]) => ({ date, title: dayLabel(date, today), total: rows.reduce((t, r) => t + r.amount, 0), rows }));
   });
+
+  private theme = inject(ThemeService);
+  private readonly brandsById = computed(() => new Map((this.state.currentBusiness()?.brands ?? []).map((b) => [b.id, b])));
+
+  protected brandColor(id?: string | null): string | null {
+    const b = id ? this.brandsById().get(id) : undefined;
+    return b ? this.theme.paint(b.color) : null;
+  }
+
+  protected saleSub(s: IncomeVenda): string {
+    const parts = [s.importId ? 'Do extrato' : 'Venda'];
+    if (this.state.brands().length && !this.state.activeBrand()) {
+      parts.push(s.brandId ? (this.brandsById().get(s.brandId)?.name ?? 'Marca arquivada') : 'Geral');
+    }
+    return parts.join(' · ');
+  }
 
   protected bestLabel(date: string) {
     const w = new Date(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)).getDay();

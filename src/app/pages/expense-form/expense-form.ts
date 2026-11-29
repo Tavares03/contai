@@ -22,7 +22,7 @@ const LAST_KEY = 'contai.lastPayment';
   styleUrl: './expense-form.scss',
 })
 export class ExpenseFormPage {
-  private state = inject(FinanceStateService);
+  protected state = inject(FinanceStateService);
   private router = inject(Router);
   private location = inject(Location);
   private toast = inject(ToastService);
@@ -54,6 +54,8 @@ export class ExpenseFormPage {
   protected readonly repeat = signal(false);
   /** Gasto do extrato: lembrar a categoria para esse nome. */
   protected readonly remember = signal(true);
+  /** Marca do custo (null = Geral, dividido entre as marcas). */
+  protected readonly brandId = signal<string | null>(this.state.defaultBrandId());
   private loadedFor: string | null = null;
   protected readonly words = this.state.words;
   protected readonly biz = this.state.isBusiness;
@@ -131,6 +133,7 @@ export class ExpenseFormPage {
       this.categoryId.set(e.categoryId);
       this.method.set(e.method);
       this.cardId.set(e.cardId ?? null);
+      this.brandId.set(e.brandId ?? null);
       this.installments.set(e.installments);
       this.date.set(e.date);
     });
@@ -175,6 +178,7 @@ export class ExpenseFormPage {
       method: this.method(),
       cardId: this.cardId(),
       installments: this.installments(),
+      brandId: this.brandId(),
     };
     const editing = this.editing();
     let extra = '';

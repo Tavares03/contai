@@ -243,3 +243,94 @@
     display: none;
   }
 }
+
+/* ---------- Por marca ---------- */
+.brand-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+
+.brand-card {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  padding: 14px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+.bc-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bc-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  min-width: 0;
+}
+
+.bc-dot {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 999px;
+}
+
+.bc-profit {
+  display: grid;
+  justify-items: end;
+
+  strong {
+    font-size: 1.1rem;
+  }
+  .neg {
+    color: var(--neg);
+  }
+}
+
+.bc-bar {
+  height: 8px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  overflow: hidden;
+
+  span {
+    display: block;
+    height: 100%;
+    border-radius: 8px;
+  }
+}
+
+.bc-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  font-size: 0.8rem;
+  color: var(--muted);
+
+  strong {
+    color: var(--ink);
+  }
+}
+
+.bc-foot {
+  margin-top: 8px;
+}

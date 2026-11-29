@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { FinanceStateService } from '../../core/data/finance-state.service';
 import { dayLabel, todayISO } from '../../core/dates';
 import type { IncomeVenda } from '../../core/models';
+import { ThemeService } from '../../core/theme.service';
 import { ToastService } from '../../core/toast.service';
 import { Icon } from '../../ui/icon';
 import { MoneyInput } from '../../ui/money-input';
@@ -16,6 +17,14 @@ const SUGGESTIONS = ['Balcão', 'iFood', 'Delivery próprio', 'Pix', 'Maquininha
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [Icon, MoneyInput],
   styleUrl: '../expense-form/expense-form.scss',
+  styles: `
+    .plain-fs {
+      border: 0;
+      padding: 0;
+      margin: 0 0 16px;
+      min-width: 0;
+    }
+  `,
   template: `
     <div class="sheet">
       <header class="top">
@@ -73,6 +82,21 @@ const SUGGESTIONS = ['Balcão', 'iFood', 'Delivery próprio', 'Pix', 'Maquininha
             </div>
           </div>
 
+          @if (state.brands().length) {
+            <fieldset class="field plain-fs">
+              <legend class="label">De qual marca?</legend>
+              <div class="chips">
+                @for (b of state.brands(); track b.id) {
+                  <button type="button" class="chip" [attr.aria-pressed]="brandId() === b.id" (click)="brandId.set(b.id)">
+                    <span class="card-dot round" [style.background]="theme.paint(b.color)" aria-hidden="true"></span>
+                    {{ b.name }}
+                  </button>
+                }
+                <button type="button" class="chip" [attr.aria-pressed]="!brandId()" (click)="brandId.set(null)">Sem marca</button>
+              </div>
+            </fieldset>
+          }
+
           <div class="field">
             <label for="data">Quando?</label>
             <div class="date-row">
@@ -97,7 +121,8 @@ const SUGGESTIONS = ['Balcão', 'iFood', 'Delivery próprio', 'Pix', 'Maquininha
   `,
 })
 export class SaleFormPage {
-  private state = inject(FinanceStateService);
+  protected state = inject(FinanceStateService);
+  protected theme = inject(ThemeService);
   private router = inject(Router);
   private location = inject(Location);
   private toast = inject(ToastService);
@@ -117,6 +142,8 @@ export class SaleFormPage {
   protected readonly name = signal('');
   protected readonly date = signal(this.today);
   protected readonly submitted = signal(false);
+  /** Marca da venda: a do filtro, senão a última usada neste negócio. */
+  protected readonly brandId = signal<string | null>(this.state.defaultBrandId() ?? this.lastBrand());
   private loadedFor: string | null = null;
 
   protected readonly isEdit = computed(() => !!this.id() && this.id() !== 'nova');
@@ -136,6 +163,7 @@ export class SaleFormPage {
       this.amount.set(v.amount);
       this.name.set(v.name === 'Vendas do dia' ? '' : v.name);
       this.date.set(v.date);
+      this.brandId.set(v.brandId ?? null);
     });
   }
 
@@ -158,9 +186,32 @@ export class SaleFormPage {
       name: this.name().trim() || 'Vendas do dia',
       amount: this.amount(),
       date: this.date(),
+      brandId: this.brandId(),
     });
+    this.rememberBrand(this.brandId());
     this.toast.show(edit ? 'Venda atualizada' : 'Venda lançada');
     this.close();
+  }
+
+  private brandKey() {
+    return `contai.lastBrand.${this.state.space()}`;
+  }
+
+  private lastBrand(): string | null {
+    try {
+      const id = localStorage.getItem(this.brandKey());
+      return id && this.state.brands().some((b) => b.id === id) ? id : (this.state.brands()[0]?.id ?? null);
+    } catch {
+      return this.state.brands()[0]?.id ?? null;
+    }
+  }
+
+  private rememberBrand(id: string | null) {
+    try {
+      if (id) localStorage.setItem(this.brandKey(), id);
+    } catch {
+      /* sem armazenamento */
+    }
   }
 
   protected remove() {

@@ -1,4 +1,4 @@
-import type { SpaceId } from './models';
+import { PESSOAL, type SpaceId } from './models';
 
 /** As palavras que mudam entre o Pessoal e o Negócio. */
 export interface SpaceWords {
@@ -30,7 +30,7 @@ export interface SpaceWords {
   fixedPlural: string;
 }
 
-const PESSOAL: SpaceWords = {
+const PESSOAL_WORDS: SpaceWords = {
   income: 'Renda',
   ofIncome: 'da renda',
   spent: 'Gastei',
@@ -63,5 +63,5 @@ const NEGOCIO: SpaceWords = {
 };
 
 export function wordsFor(space: SpaceId): SpaceWords {
-  return space === 'negocio' ? NEGOCIO : PESSOAL;
+  return space === PESSOAL ? PESSOAL_WORDS : NEGOCIO;
 }

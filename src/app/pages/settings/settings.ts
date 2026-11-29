@@ -32,7 +32,7 @@ import { SpaceSwitch } from '../../ui/space-switch';
 
       <app-space-switch class="space" />
       @if (state.isBusiness()) {
-        <p class="muted small scope">Ajustes de <strong>{{ state.business().name }}</strong>. Para os do Pessoal, troque acima.</p>
+        <p class="muted small scope">Ajustes de <strong>{{ state.currentBusiness()?.name }}</strong>. Para os do Pessoal, troque acima.</p>
       }
 
       <ul class="menu">
@@ -268,7 +268,8 @@ export class SettingsPage {
   protected readonly extras = computed<{ path: string; title: string; sub: string; icon: IconName }[]>(() => {
     const rules = this.state.rules().length;
     const pending = this.state.pendingExpenses().length;
-    const b = this.state.business();
+    const businesses = this.state.businesses();
+    const cur = this.state.currentBusiness();
     return [
       { path: '/importar', title: 'Importar extrato', sub: 'Arquivo OFX ou CSV do banco ou do cartão', icon: 'file-up' },
       {
@@ -282,10 +283,27 @@ export class SettingsPage {
         icon: pending ? 'help' : 'bookmark',
       },
       ...(pending ? [{ path: '/ajustes/nomes', title: 'Nomes do extrato', sub: rules ? `${rules} ${rules === 1 ? 'nome lembrado' : 'nomes lembrados'}` : 'Nomes que o app já sabe categorizar', icon: 'bookmark' as IconName }] : []),
+      ...(cur
+        ? [
+            {
+              path: `/ajustes/negocio/${cur.id}`,
+              title: `${cur.icon} ${cur.name}`,
+              sub: cur.brands.some((x) => !x.archived)
+                ? `Marcas: ${cur.brands
+                    .filter((x) => !x.archived)
+                    .map((x) => x.name)
+                    .join(', ')}`
+                : 'Nome, ícone e marcas deste negócio',
+              icon: 'tags' as IconName,
+            },
+          ]
+        : []),
       {
-        path: '/ajustes/negocio',
-        title: b.enabled ? b.name : 'Tenho um negócio',
-        sub: b.enabled ? 'Nome do negócio, ligar e desligar' : 'Separe vendas, custos e lucro da sua empresa',
+        path: businesses.length ? '/ajustes/negocios' : '/ajustes/negocio/novo',
+        title: businesses.length ? 'Negócios' : 'Tenho um negócio',
+        sub: businesses.length
+          ? `${businesses.length} ${businesses.length === 1 ? 'negócio' : 'negócios'} · criar, ordenar e arquivar`
+          : 'Separe vendas, custos e lucro da sua empresa',
         icon: 'briefcase',
       },
     ];

@@ -2,7 +2,7 @@
   <app-page-head title="Importar extrato" [back]="true" />
 
   @if (biz()) {
-    <p class="scope"><app-icon name="briefcase" [size]="16" /> Importando para <strong>{{ state.business().name }}</strong>: saídas viram custos e entradas viram vendas.</p>
+    <p class="scope"><app-icon name="briefcase" [size]="16" /> Importando para <strong>{{ state.currentBusiness()?.name }}</strong>: saídas viram custos e entradas viram vendas.</p>
   }
 
   <!-- 1. Arquivo -->
@@ -69,6 +69,18 @@
               <option [value]="c.id" [selected]="c.id === debitCardId()">{{ c.name }}</option>
             }
           </select>
+        </div>
+      }
+      @if (state.brands().length) {
+        <div class="field inline">
+          <label for="imp-brand">De qual marca é esse extrato?</label>
+          <select id="imp-brand" class="input" (change)="setFileBrand($any($event.target).value)">
+            <option value="" [selected]="!fileBrand()">Geral / várias marcas (escolho linha a linha)</option>
+            @for (b of state.brands(); track b.id) {
+              <option [value]="b.id" [selected]="b.id === fileBrand()">{{ b.name }}</option>
+            }
+          </select>
+          <span class="hint">Uma conta ou um iFood só de uma marca? Escolha ela aqui e tudo entra nela.</span>
         </div>
       }
       @if (kindMismatch(); as warn) {
@@ -214,6 +226,18 @@
                             <span class="tag soft">sugerida</span>
                           }
                         </div>
+                      }
+                      @if (r.kind !== 'renda' && r.include && state.brands().length) {
+                        <div class="tx-cat">
+                          <select class="input brand-sel" (change)="setRowBrand(r, $any($event.target).value)" [attr.aria-label]="'Marca de ' + r.name">
+                            <option value="" [selected]="!r.brandId">{{ r.kind === 'venda' ? 'Sem marca' : 'Geral (dividido)' }}</option>
+                            @for (b of state.brands(); track b.id) {
+                              <option [value]="b.id" [selected]="b.id === r.brandId">{{ b.name }}</option>
+                            }
+                          </select>
+                        </div>
+                      }
+                      @if (r.kind === 'gasto' && r.include) {
                         @if (r.categorySource === 'manual' && r.key && r.categoryId !== pendingId) {
                           <label class="remember">
                             <input type="checkbox" [checked]="r.remember" (change)="setRemember(r, $any($event.target).checked)" />

@@ -1,6 +1,23 @@
-export type CollectionName = 'categories' | 'cards' | 'expenses' | 'incomes' | 'settings' | 'recurring' | 'rules';
+export type CollectionName =
+  | 'categories'
+  | 'cards'
+  | 'expenses'
+  | 'incomes'
+  | 'settings'
+  | 'recurring'
+  | 'rules'
+  | 'businesses';
 
-export const COLLECTIONS: CollectionName[] = ['categories', 'cards', 'expenses', 'incomes', 'settings', 'recurring', 'rules'];
+export const COLLECTIONS: CollectionName[] = [
+  'categories',
+  'cards',
+  'expenses',
+  'incomes',
+  'settings',
+  'recurring',
+  'rules',
+  'businesses',
+];
 
 export interface StoreEntry {
   c: CollectionName;

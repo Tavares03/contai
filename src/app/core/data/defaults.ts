@@ -1,4 +1,12 @@
-import type { Category, Goals } from '../models';
+import {
+  businessCategoryId,
+  FIRST_BUSINESS_ID,
+  goalsIdFor,
+  type BusinessTemplate,
+  type Category,
+  type Goals,
+  type SpaceId,
+} from '../models';
 
 /** Ordem e cores validadas para daltonismo (claro e escuro) — ver docs. */
 export const DEFAULT_CATEGORIES: Category[] = [
@@ -14,23 +22,118 @@ export const DEFAULT_CATEGORIES: Category[] = [
   { id: 'cat-outros', name: 'Outros', icon: '📦', color: '#8f877a', order: 9 },
 ];
 
-/** Categorias que o Negócio ganha quando é ligado. A Retirada tem id fixo (não entra nos custos). */
-export const DEFAULT_BUSINESS_CATEGORIES: Category[] = [
-  { id: 'cat-n-insumos', name: 'Insumos e mercadoria', icon: '📦', color: '#eb6834', order: 0, space: 'negocio' },
-  { id: 'cat-n-aluguel', name: 'Aluguel', icon: '🏠', color: '#eda100', order: 1, space: 'negocio' },
-  { id: 'cat-n-contas', name: 'Luz, água e internet', icon: '💡', color: '#e87ba4', order: 2, space: 'negocio' },
-  { id: 'cat-n-equipe', name: 'Equipe', icon: '👥', color: '#2a78d6', order: 3, space: 'negocio' },
-  { id: 'cat-n-ferramentas', name: 'Ferramentas e assinaturas', icon: '💻', color: '#6250d6', order: 4, space: 'negocio' },
-  { id: 'cat-n-impostos', name: 'Impostos e taxas', icon: '🧾', color: '#e34948', order: 5, space: 'negocio' },
-  { id: 'cat-n-marketing', name: 'Marketing', icon: '📣', color: '#1baf7a', order: 6, space: 'negocio' },
-  { id: 'cat-n-entrega', name: 'Entrega e transporte', icon: '🛵', color: '#0f766e', order: 7, space: 'negocio' },
-  { id: 'cat-n-manutencao', name: 'Manutenção', icon: '🔧', color: '#008300', order: 8, space: 'negocio' },
-  { id: 'cat-n-outros', name: 'Outros', icon: '📦', color: '#8f877a', order: 9, space: 'negocio' },
-  { id: 'cat-n-retirada', name: 'Retirada (pró-labore)', icon: '💼', color: '#2b2114', order: 10, space: 'negocio' },
-];
+/** Uma categoria de modelo de negócio: a chave vira o id ("cat-{negócio}-{chave}"). */
+interface CategorySeed {
+  key: string;
+  name: string;
+  icon: string;
+  color: string;
+}
+
+const C = (key: string, name: string, icon: string, color: string): CategorySeed => ({ key, name, icon, color });
+
+/** Todo negócio termina com estas duas; a retirada não entra nos custos. */
+const TAIL: CategorySeed[] = [C('outros', 'Outros', '📦', '#8f877a'), C('retirada', 'Retirada (pró-labore)', '💼', '#2b2114')];
+
+export const BUSINESS_TEMPLATES: Record<BusinessTemplate, { label: string; hint: string; icon: string; categories: CategorySeed[] }> = {
+  comida: {
+    label: 'Comida',
+    hint: 'Restaurante, hamburgueria, pizzaria, delivery',
+    icon: '🍔',
+    categories: [
+      C('insumos', 'Insumos e mercadoria', '🥩', '#eb6834'),
+      C('bebidas', 'Bebidas', '🥤', '#2a78d6'),
+      C('embalagens', 'Embalagens', '🥡', '#eda100'),
+      C('aluguel', 'Aluguel', '🏠', '#e87ba4'),
+      C('contas', 'Luz, água e gás', '💡', '#008300'),
+      C('equipe', 'Equipe', '👥', '#6250d6'),
+      C('apps', 'Taxas de app e maquininha', '📱', '#e34948'),
+      C('entrega', 'Entrega', '🛵', '#0f766e'),
+      C('marketing', 'Marketing', '📣', '#1baf7a'),
+      C('impostos', 'Impostos e taxas', '🧾', '#e34948'),
+      C('manutencao', 'Manutenção', '🔧', '#8f877a'),
+      ...TAIL,
+    ],
+  },
+  servicos: {
+    label: 'Serviços',
+    hint: 'Freelancer, programador, consultoria, CNPJ de prestador',
+    icon: '💻',
+    categories: [
+      C('ferramentas', 'Ferramentas e assinaturas', '💻', '#6250d6'),
+      C('equipamentos', 'Equipamentos', '🖥️', '#2a78d6'),
+      C('contador', 'Contador', '🧮', '#eda100'),
+      C('impostos', 'Impostos e taxas', '🧾', '#e34948'),
+      C('contas', 'Internet e telefone', '📶', '#e87ba4'),
+      C('cursos', 'Cursos e livros', '📚', '#0f766e'),
+      C('marketing', 'Marketing', '📣', '#1baf7a'),
+      C('entrega', 'Transporte', '🚗', '#008300'),
+      ...TAIL,
+    ],
+  },
+  loja: {
+    label: 'Loja',
+    hint: 'Comércio, loja física ou online',
+    icon: '🛍️',
+    categories: [
+      C('insumos', 'Mercadoria', '📦', '#eb6834'),
+      C('aluguel', 'Aluguel', '🏠', '#eda100'),
+      C('contas', 'Luz, água e internet', '💡', '#e87ba4'),
+      C('equipe', 'Equipe', '👥', '#2a78d6'),
+      C('entrega', 'Frete e envio', '🚚', '#0f766e'),
+      C('embalagens', 'Embalagens', '🎁', '#6250d6'),
+      C('apps', 'Taxas de maquininha e marketplace', '💳', '#e34948'),
+      C('marketing', 'Marketing', '📣', '#1baf7a'),
+      C('impostos', 'Impostos e taxas', '🧾', '#e34948'),
+      ...TAIL,
+    ],
+  },
+  geral: {
+    label: 'Geral',
+    hint: 'Qualquer outro tipo de negócio',
+    icon: '💼',
+    categories: [
+      C('insumos', 'Insumos e mercadoria', '📦', '#eb6834'),
+      C('aluguel', 'Aluguel', '🏠', '#eda100'),
+      C('contas', 'Luz, água e internet', '💡', '#e87ba4'),
+      C('equipe', 'Equipe', '👥', '#2a78d6'),
+      C('ferramentas', 'Ferramentas e assinaturas', '💻', '#6250d6'),
+      C('impostos', 'Impostos e taxas', '🧾', '#e34948'),
+      C('marketing', 'Marketing', '📣', '#1baf7a'),
+      C('entrega', 'Entrega e transporte', '🛵', '#0f766e'),
+      C('manutencao', 'Manutenção', '🔧', '#008300'),
+      ...TAIL,
+    ],
+  },
+};
+
+/** Categorias de um negócio novo, já com o id e o espaço dele. */
+export function businessCategories(businessId: string, template: BusinessTemplate): Category[] {
+  return BUSINESS_TEMPLATES[template].categories.map((c, order) => ({
+    id: businessCategoryId(businessId, c.key),
+    name: c.name,
+    icon: c.icon,
+    color: c.color,
+    order,
+    space: businessId,
+  }));
+}
+
+/** Categorias do primeiro negócio (modelo Geral) — usadas nos testes e na migração. */
+export const DEFAULT_BUSINESS_CATEGORIES: Category[] = businessCategories(FIRST_BUSINESS_ID, 'geral');
+
+/** Cores das marcas (as mesmas da paleta, sem o marrom). */
+export const BRAND_COLORS = ['#eb6834', '#2a78d6', '#1baf7a', '#eda100', '#e87ba4', '#6250d6', '#e34948', '#0f766e', '#008300'];
+
+/** Emojis oferecidos para os negócios. */
+export const BUSINESS_EMOJIS = ['💼', '🍔', '🍕', '🍣', '🥗', '☕', '🍰', '🍺', '🛍️', '👕', '💻', '📸', '✂️', '💅', '🏋️', '🐶', '🚗', '🔧', '🏠', '📦', '🎨', '🎵', '📚', '🌱'];
 
 export const DEFAULT_GOALS: Goals = { id: 'goals', categoryLimits: {}, cardLimitPct: {}, savingsPct: null };
 export const DEFAULT_BUSINESS_GOALS: Goals = { ...DEFAULT_GOALS, id: 'goals-negocio' };
+
+export function defaultGoalsFor(space: SpaceId): Goals {
+  return { ...DEFAULT_GOALS, id: goalsIdFor(space) };
+}
 
 /** Cores oferecidas para categorias e cartões. */
 export const SWATCHES = [

@@ -3,6 +3,7 @@
     <a class="icon-btn" routerLink="/importar" aria-label="Importar extrato" title="Importar extrato"><app-icon name="file-up" /></a>
   </app-page-head>
   <app-space-switch class="page-space" />
+  <app-brand-filter />
 
   @if (pendingCount() && cat() !== pendingId) {
     <a class="pending-bar" routerLink="/pendentes">

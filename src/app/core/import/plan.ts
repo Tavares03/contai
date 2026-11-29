@@ -6,6 +6,8 @@ import { addMonths, dateInMonth, dayOf, monthDiff, monthOf } from '../dates';
 import { hashId } from '../data/store';
 import {
   PENDING_CATEGORY_ID,
+  PESSOAL,
+  type Brand,
   type Category,
   type CategoryRule,
   type Cents,
@@ -24,6 +26,8 @@ export interface ImportSource {
   kind: StatementKind;
   /** Cartão de crédito (fatura) ou cartão de débito da conta (opcional). */
   cardId: string | null;
+  /** Marca do arquivo inteiro (num negócio com marcas); null = Geral. */
+  brandId?: string | null;
 }
 
 export type RowStatus = 'novo' | 'importado' | 'repetido' | 'parcela' | 'ignorado';
@@ -51,6 +55,8 @@ export interface ImportRow {
   include: boolean;
   /** Gasto lançado à mão que parece ser o mesmo. */
   duplicateOf: Expense | null;
+  /** Marca do lançamento (null = Geral). */
+  brandId: string | null;
 }
 
 export interface PlanContext {
@@ -62,6 +68,8 @@ export interface PlanContext {
   categories: Category[];
   /** true quando as saídas vêm com sinal positivo no arquivo. */
   expensesPositive: boolean;
+  /** Marcas ativas do negócio (para validar a marca lembrada num nome salvo). */
+  brands?: Brand[];
 }
 
 /** As saídas costumam ser a maioria do extrato: esse é o sinal delas. */
@@ -143,7 +151,7 @@ export function buildPlan(raw: RawTx[], ctx: PlanContext): ImportRow[] {
     }
 
     const method: PaymentMethod = ctx.source.kind === 'cartao' ? 'credito' : METHOD_FOR_ACCOUNT(r.text);
-    const kind: RowKind = direction === 'saida' ? 'gasto' : ctx.space === 'negocio' ? 'venda' : 'renda';
+    const kind: RowKind = direction === 'saida' ? 'gasto' : ctx.space !== PESSOAL ? 'venda' : 'renda';
 
     const row: ImportRow = {
       uid: `${idx}`,
@@ -163,6 +171,7 @@ export function buildPlan(raw: RawTx[], ctx: PlanContext): ImportRow[] {
       reason: null,
       include: true,
       duplicateOf: null,
+      brandId: ctx.space !== PESSOAL ? (ctx.source.brandId ?? null) : null,
     };
 
     const ignored = ignoredReason(r.text, direction, ctx.source.kind);
@@ -200,6 +209,8 @@ export function buildPlan(raw: RawTx[], ctx: PlanContext): ImportRow[] {
         row.categoryId = rule.categoryId;
         row.categorySource = 'nome salvo';
         if (rule.name) row.name = rule.name;
+        // O nome salvo pode lembrar a marca também ("IFOOD *FRANGO" → Frango).
+        if (rule.brandId && ctx.brands?.some((b) => b.id === rule.brandId)) row.brandId = rule.brandId;
       } else {
         const guess = guessCategory(r.text, ctx.categories, ctx.space);
         if (guess) {
@@ -272,6 +283,7 @@ export function planToEntries(rows: ImportRow[], source: ImportSource, now = Dat
         importKey: r.key || null,
       };
       if (pending) e.pending = true;
+      if (r.brandId) e.brandId = r.brandId;
       expenses.push(e);
     } else if (r.kind === 'venda') {
       const v: IncomeVenda = {
@@ -283,6 +295,7 @@ export function planToEntries(rows: ImportRow[], source: ImportSource, now = Dat
         createdAt: now + i,
         importId: r.importId,
       };
+      if (r.brandId) v.brandId = r.brandId;
       incomes.push(v);
     } else {
       const a: IncomeAvulsa = {

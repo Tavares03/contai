@@ -12,22 +12,63 @@ export const PAYMENT_METHODS: { id: PaymentMethod; label: string }[] = [
   { id: 'credito', label: 'Crédito' },
 ];
 
-/** Espaço dos dados: o pessoal (padrão) ou o do negócio. */
-export type SpaceId = 'pessoal' | 'negocio';
+/** Espaço dos dados: 'pessoal' ou o id de um negócio. */
+export type SpaceId = string;
+export const PESSOAL: SpaceId = 'pessoal';
+/** Id do primeiro negócio (criado quando havia um negócio só). */
+export const FIRST_BUSINESS_ID = 'negocio';
 
-/** Itens do Negócio têm `space: 'negocio'`; sem o campo, são do Pessoal. */
+/** Itens de um negócio têm `space` com o id dele; sem o campo, são do Pessoal. */
 export interface Spaced {
-  space?: 'negocio';
+  space?: string;
 }
 
 export function spaceOf(item: Spaced): SpaceId {
-  return item.space === 'negocio' ? 'negocio' : 'pessoal';
+  return item.space && item.space !== PESSOAL ? item.space : PESSOAL;
+}
+
+/** Itens de um negócio podem ser de uma marca; sem marca = "Geral" (custo dividido entre as marcas). */
+export interface Branded {
+  brandId?: string | null;
 }
 
 /** Categoria dos gastos que vieram do extrato sem categoria. */
 export const PENDING_CATEGORY_ID = 'pendente';
-/** Categoria do Negócio para o dinheiro que o dono tira para si (pró-labore). */
-export const RETIRADA_CATEGORY_ID = 'cat-n-retirada';
+
+/** Id de uma categoria padrão de um negócio ("cat-n-insumos" no primeiro, "cat-{id}-insumos" nos outros). */
+export function businessCategoryId(businessId: string, key: string): string {
+  return `cat-${businessId === FIRST_BUSINESS_ID ? 'n' : businessId}-${key}`;
+}
+
+/** Categoria do negócio para o dinheiro que o dono tira para si (pró-labore). */
+export function retiradaCategoryId(businessId: string): string {
+  return businessCategoryId(businessId, 'retirada');
+}
+
+/** @deprecated use retiradaCategoryId(id) — mantido para o primeiro negócio. */
+export const RETIRADA_CATEGORY_ID = retiradaCategoryId(FIRST_BUSINESS_ID);
+
+export interface Brand {
+  id: string;
+  name: string;
+  color: string;
+  archived?: boolean;
+}
+
+export type BusinessTemplate = 'comida' | 'servicos' | 'loja' | 'geral';
+
+export interface Business {
+  id: string;
+  name: string;
+  /** Emoji que identifica o negócio. */
+  icon: string;
+  color: string;
+  template: BusinessTemplate;
+  order: number;
+  brands: Brand[];
+  archived?: boolean;
+  createdAt: number;
+}
 
 export interface Category extends Spaced {
   id: string;
@@ -50,7 +91,7 @@ export interface Card extends Spaced {
   archived?: boolean;
 }
 
-export interface Expense extends Spaced {
+export interface Expense extends Spaced, Branded {
   id: string;
   description: string;
   amount: Cents;
@@ -77,7 +118,7 @@ export interface IncomeAmountEntry {
   amount: Cents;
 }
 
-export interface IncomeFixa extends Spaced {
+export interface IncomeFixa extends Spaced, Branded {
   id: string;
   name: string;
   kind: 'fixa';
@@ -86,7 +127,7 @@ export interface IncomeFixa extends Spaced {
   history: IncomeAmountEntry[];
 }
 
-export interface IncomeAvulsa extends Spaced {
+export interface IncomeAvulsa extends Spaced, Branded {
   id: string;
   name: string;
   kind: 'avulsa';
@@ -96,7 +137,7 @@ export interface IncomeAvulsa extends Spaced {
 }
 
 /** Venda (ou entrada) de um dia — usada no Negócio. */
-export interface IncomeVenda extends Spaced {
+export interface IncomeVenda extends Spaced, Branded {
   id: string;
   name: string;
   kind: 'venda';
@@ -109,14 +150,15 @@ export interface IncomeVenda extends Spaced {
 export type Income = IncomeFixa | IncomeAvulsa | IncomeVenda;
 
 export interface Goals {
-  id: 'goals' | 'goals-negocio';
+  /** 'goals' no Pessoal; 'goals-{id do negócio}' nos negócios. */
+  id: string;
   categoryLimits: Record<string, Cents>;
   cardLimitPct: Record<string, number>;
   savingsPct: number | null;
 }
 
 /** Gasto que se repete todo mês e entra sozinho no dia escolhido. */
-export interface RecurringExpense extends Spaced {
+export interface RecurringExpense extends Spaced, Branded {
   id: string;
   description: string;
   amount: Cents;
@@ -133,7 +175,7 @@ export interface RecurringExpense extends Spaced {
 }
 
 /** Nome do extrato que o usuário pediu para lembrar. */
-export interface CategoryRule extends Spaced {
+export interface CategoryRule extends Spaced, Branded {
   id: string;
   /** Texto do extrato normalizado (ex.: "PG *GUILHERME"). */
   key: string;
@@ -143,6 +185,7 @@ export interface CategoryRule extends Spaced {
   createdAt: number;
 }
 
+/** Formato antigo (um negócio só), lido para migrar para a coleção `businesses`. */
 export interface BusinessSettings {
   id: 'business';
   enabled: boolean;
@@ -150,6 +193,10 @@ export interface BusinessSettings {
 }
 
 export const DEFAULT_BUSINESS: BusinessSettings = { id: 'business', enabled: false, name: 'Meu negócio' };
+
+export function goalsIdFor(space: SpaceId): string {
+  return space === PESSOAL ? 'goals' : `goals-${space}`;
+}
 
 /** Acessórios escolhidos para o Pipo (mascote). */
 export interface PipoLook {
@@ -169,7 +216,8 @@ export interface FinanceData {
   goals: Goals;
 }
 
-/** Dados do Negócio que não entram nos custos: as retiradas do dono. */
-export function isRetirada(e: Pick<Expense, 'categoryId'>): boolean {
-  return e.categoryId === RETIRADA_CATEGORY_ID;
+/** Dinheiro que o dono tirou do negócio: não entra nos custos dele (vira renda no Pessoal). */
+export function isRetirada(e: Pick<Expense, 'categoryId' | 'space'>): boolean {
+  const space = spaceOf(e);
+  return space !== PESSOAL && e.categoryId === retiradaCategoryId(space);
 }
