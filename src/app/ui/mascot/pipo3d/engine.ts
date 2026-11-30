@@ -206,14 +206,15 @@ function at(obj, pos, rot, scl) { if (pos) obj.position.set(...pos); if (rot) ob
 
 // Tubo com raio variável. Com `ref`, a seção fica achatada contra essa direção (alças sobre o corpo).
 function sweep(points, radius, o = {}) {
-  const { closed = false, segs = 64, radial = 12, sx = 1, sy = 1, ref = null } = o;
+  const { closed = false, segs = 64, radial = 12, sx = 1, sy = 1, ref = null, refAt = null } = o;
   const curve = new THREE.CatmullRomCurve3(points.map((p) => (Array.isArray(p) ? V(p[0], p[1], p[2]) : p)), closed, 'centripetal');
   const rf = typeof radius === 'function' ? radius : () => radius;
   const pos = [], uv = [], idx = [];
-  const frames = ref ? null : curve.computeFrenetFrames(segs, closed);
-  const P = V(), T = V(), N = V(), B = V(), R = ref ? V(ref[0], ref[1], ref[2]).normalize() : null;
+  const frames = ref || refAt ? null : curve.computeFrenetFrames(segs, closed);
+  const P = V(), T = V(), N = V(), B = V(), R = ref ? V(ref[0], ref[1], ref[2]).normalize() : refAt ? V() : null;
   for (let i = 0; i <= segs; i++) {
     const t = i / segs; curve.getPointAt(Math.min(t, 1), P);
+    if (refAt) R.copy(refAt(t)).normalize();
     if (R) { curve.getTangentAt(Math.min(t, 1), T); N.crossVectors(T, R); if (N.lengthSq() < 1e-8) N.set(1, 0, 0); N.normalize(); B.crossVectors(N, T).normalize(); }
     else { N.copy(frames.normals[Math.min(i, segs)]); B.copy(frames.binormals[Math.min(i, segs)]).negate(); }
     const r = rf(t);
@@ -266,10 +267,15 @@ function clothFrontZ(x, y, c) {
   const edge = c.R; if (r < edge) return zf; const u = (r - edge) / c.bevel; return zf * Math.sqrt(Math.max(0, 1 - u * u));
 }
 const RIDGES = [-0.6, -0.8];
-function surfaceZ(x, y, ctx = {}) {
+// lapelas e golas dos casacos abertos (jeans, blazer, jaleco), na frente: colares e alças passam por cima
+const LAPEL = [[0.1, -0.4], [0.43, -0.3], [0.37, -0.53], [0.14, -0.9]];
+function inPoly(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c; } return c; }
+function surfaceZ(x, y, ctx = {}, back = false) {
   let z = coinFrontZ(x, y);
   if (ctx.top) z = Math.max(z, clothFrontZ(x, y, CLOTH.top));
-  if (ctx.outer && !(ctx.outerOpen && Math.abs(x) < 0.13)) z = Math.max(z, clothFrontZ(x, y, CLOTH.outer));
+  // casaco aberto: vão só na frente (as costas são fechadas)
+  if (ctx.outer && !(!back && ctx.outerOpen && Math.abs(x) < 0.13)) z = Math.max(z, clothFrontZ(x, y, CLOTH.outer));
+  if (ctx.outerOpen && !back && inPoly(Math.abs(x), y, LAPEL)) z = Math.max(z, CLOTH.outer.zf + 0.035);
   // gomos da puffer e do colete: tubos que dão a volta no corpo (mesma conta do modelo)
   if (ctx.outer && ctx.ridge) for (const yc of RIDGES) {
     const dy = y - yc, rr = ctx.ridge; if (Math.abs(dy) >= rr) continue;
@@ -278,6 +284,82 @@ function surfaceZ(x, y, ctx = {}) {
     z = Math.max(z, zr + Math.sqrt(rr * rr - dy * dy));
   }
   return z;
+}
+/* ---------- caminhos que contornam o corpo vestido (colares, alças, cordões) ---------- */
+/** Altura do capuz deitado nas costas (borda enrolada e o capuz), mesma conta do modelo. */
+function hoodBackZ(x, y, ctx) {
+  const back = ctx.outer ? CLOTH.outer.zf : CLOTH.top.zf, rim = neckY(CLOTH.top, x) + CLOTH.top.bevel * 0.8, ax = Math.abs(x);
+  let z = 0;
+  if (ax < 0.88) { const dy = y - rim; if (Math.abs(dy) < 0.075) z = back + 0.02 + (ax > 0.7 ? -0.02 : 0) + Math.sqrt(0.075 ** 2 - dy * dy); }
+  const top = rim - 0.02, bot = -0.78, W = 0.56;
+  if (ax < W && y < top && y > bot) {
+    const v = (top - y) / (top - bot), ex = (x / W) ** 2 + ((y - top) / (bot - top)) ** 2;
+    if (ex < 1.05) z = Math.max(z, back + 0.02 + 0.07 + 0.05 * Math.max(0, 1 - (x / W) ** 2) * Math.sqrt(Math.max(0, 4 * v * (1 - v))));
+  }
+  return z;
+}
+/** Frente (lado 1) ou costas (lado -1) do corpo vestido em (x, y): moeda, roupa, gomos e, nas costas, o capuz. */
+function dressedZ(x, y, ctx, side = 1) {
+  const z = surfaceZ(x, y, ctx, side < 0);
+  return side < 0 && ctx.hood ? Math.max(z, hoodBackZ(x, y, ctx)) : z;
+}
+/** Raio do contorno do corpo vestido na direção (cx, cy), até onde a frente ou as costas ainda têm altura `a`. */
+function dressedEdge(cx, cy, a, ctx) {
+  const h = (r) => Math.max(dressedZ(r * cx, r * cy, ctx, 1), dressedZ(r * cx, r * cy, ctx, -1));
+  let hi = 1.3, lo = 0;
+  for (let r = 1.26; r > 0.2; r -= 0.04) { if (h(r) >= a) { lo = r; break; } hi = r; }
+  if (!lo) return 0;
+  for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (h(m) >= a) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+/** Empurra um ponto para fora do corpo vestido, deixando uma folga `lift` (pelo lado mais curto). */
+function clearPoint(p, lift, ctx) {
+  const r = Math.hypot(p.x, p.y) || 1e-6, side = p.z >= 0 ? 1 : -1, a = Math.abs(p.z);
+  const h = dressedZ(p.x, p.y, ctx, side) + lift; if (a >= h) return p;
+  const e = dressedEdge(p.x / r, p.y / r, a, ctx) + lift; if (r >= e) return p;
+  if (h - a <= e - r) p.z = side * h; else { p.x *= e / r; p.y *= e / r; }
+  return p;
+}
+/**
+ * Caminho apoiado no corpo vestido. Cada nó é [x, y, lado] (1 = frente, -1 = costas, apoiado na
+ * superfície), { over: [x, y] } (passa por cima do ombro, por fora da borda, de um lado para o
+ * outro) ou { p: [x, y, z], n: [nx, ny, nz] } (ponto solto, como a argola de uma bolsa).
+ * Devolve pontos densos já afastados do corpo e a normal de cada um (para a alça deitar certinho).
+ */
+function bodyPath(knots, lift, ctx, { closed = false, n = 120 } = {}) {
+  const P = [], N = [];
+  const sideOf = (k) => (Array.isArray(k) ? k[2] : k.p ? Math.sign(k.p[2]) || 1 : 0);
+  knots.forEach((k, i) => {
+    if (Array.isArray(k)) { const [x, y, sd] = k; P.push(V(x, y, sd * (dressedZ(x, y, ctx, sd) + lift))); N.push(V(0, 0, sd)); return; }
+    if (k.p) { P.push(V(...k.p)); N.push(V(...k.n)); return; }
+    // por cima do ombro: meia elipse em volta da borda, do lado de onde vem para o lado para onde vai
+    const prev = knots[(i - 1 + knots.length) % knots.length], from = sideOf(prev) || 1;
+    const [x, y] = k.over, r0 = Math.hypot(x, y), cx = x / r0, cy = y / r0;
+    const zF = dressedZ(x, y, ctx, from) + lift, zT = dressedZ(x, y, ctx, -from) + lift, er = Math.max(dressedEdge(cx, cy, 0.02, ctx), r0) + lift;
+    for (let j = 1; j < 8; j++) {
+      const f = (j / 8) * Math.PI, c = Math.cos(f), sn = Math.sin(f), zm = c >= 0 ? zF : zT, rr = r0 + (er - r0) * sn;
+      P.push(V(cx * rr, cy * rr, from * c * zm));
+      const nr = sn / Math.max(0.02, er - r0), nz = (from * c) / zm; N.push(V(cx * nr, cy * nr, nz).normalize());
+    }
+  });
+  const curve = new THREE.CatmullRomCurve3(P, closed, 'centripetal'), K = P.length, pts = [], nrm = [];
+  for (let i = 0; i <= n; i++) {
+    const u = closed ? i / (n + 1) : i / n, t = curve.getUtoTmapping(u), f = t * (closed ? K : K - 1), a = Math.floor(f) % K, b = (a + 1) % K;
+    const q = clearPoint(curve.getPointAt(u), lift, ctx);
+    pts.push(q); nrm.push(N[a].clone().lerp(N[closed ? b : Math.min(b, K - 1)], f - Math.floor(f)).normalize());
+  }
+  // alisa as dobrinhas que o afastamento deixa (onde a alça sobe do peito para o ombro) e afasta de novo
+  const M = pts.length, tmp = pts.map((q) => q.clone()), tn = nrm.map((q) => q.clone());
+  for (let it = 0; it < 4; it++) {
+    for (let i = 0; i < M; i++) {
+      const ia = closed ? (i - 1 + M) % M : Math.max(0, i - 1), ib = closed ? (i + 1) % M : Math.min(M - 1, i + 1);
+      if (!closed && (i === 0 || i === M - 1)) { tmp[i].copy(pts[i]); tn[i].copy(nrm[i]); continue; }
+      tmp[i].copy(pts[ia]).add(pts[ib]).addScaledVector(pts[i], 2).multiplyScalar(0.25);
+      tn[i].copy(nrm[ia]).add(nrm[ib]).addScaledVector(nrm[i], 2).normalize();
+    }
+    for (let i = 0; i < M; i++) { pts[i].copy(clearPoint(tmp[i], lift, ctx)); nrm[i].copy(tn[i]); }
+  }
+  return { pts, nrm, refAt: (u) => nrm[Math.min(nrm.length - 1, Math.round(u * (nrm.length - 1)))] };
 }
 // caminho 2D projetado na frente do corpo, com volta por trás da moeda
 function frontPath(pts2d, lift, ctx, n = 80, wrapBack = null) {
@@ -415,7 +497,7 @@ const SLOTS = ['head', 'clip', 'ears', 'eyes', 'top', 'outer', 'scarf', 'neck', 
 const emptyLook = () => Object.fromEntries(SLOTS.map((s) => [s, null]));
 
 /** Braço vestido: quanto a manga pode afundar na roupa (fração do raio), quanto do ombro fica escondido, trecho livre junto ao ombro e afastamento máximo do punho. */
-const ARMFIT = { kappa: 0.35, hide: 0.3, skip: 0.2, maxB: 0.24 };
+const ARMFIT = { kappa: 0.35, hide: 0.3, skip: 0.2, maxB: 0.24, maxObs: 0.4 };
 const _a = Array.from({ length: 8 }, () => V()), _aq = Array.from({ length: 8 }, () => ({ pz: 0, pr: 0, sz: 1, u: 0 }));
 function armState() { return { t: V(), pole: V(), shape: 'round', hrot: V(), hrotW: 0, fix: 0 }; }
 function legState() { return { t: V(), pole: V(), yaw: 0, pitch: 0 }; }
@@ -577,7 +659,9 @@ class Pipo {
     for (const s of ['watch', 'bracelet']) { const r = this.mounted[s]; if (r) for (const o of r.objs) if (o.userData.wrist) o.position.y = sl && sl.kind === 'long' ? -0.05 : 0; }
     const scarf = !hidden.has('scarf') && this.mounted.scarf;
     const ctx = { top: !!top, outer: !!out };
-    this.shell = (top || out) ? { ctx, cloth: [top && CLOTH.top, out && CLOTH.outer].filter(Boolean), sleeve: sl, bulk: (out && out.item.bulk) || 0, ring: scarf ? scarfFront(ctx) : null } : null;
+    // bolsa pendurada do lado do corpo: o braço passa por fora dela
+    const obs = !hidden.has('bag') && this.mounted.bag && this.mounted.bag.obstacle ? [this.mounted.bag.obstacle] : [];
+    this.shell = (top || out || obs.length) ? { ctx, cloth: [top && CLOTH.top, out && CLOTH.outer].filter(Boolean), sleeve: sl, bulk: (out && out.item.bulk) || 0, ring: scarf ? scarfFront(ctx) : null, obs } : null;
   }
   /** Detalhes da frente da roupa de baixo (bolso, cordão, gola, botão) que o casaco cobriria. */
   tuckUnder(group, out) {
@@ -603,7 +687,7 @@ class Pipo {
   mount(slot, spec, store = this.mounted, key = slot) {
     const it = ITEMS[spec.id]; if (!it) return;
     const out = it.build(spec.color || (it.colors && it.colors[0]) || null, this.surfaceCtx()) || {};
-    const rec = { id: spec.id, objs: [], item: it, foot: false, held: null, sleeve: out.sleeve || null };
+    const rec = { id: spec.id, objs: [], item: it, foot: false, held: null, sleeve: out.sleeve || null, obstacle: out.obstacle || null };
     const add = (parent, o, tag) => { if (!o) return; o.userData.item = spec.id; if (tag) o.userData[tag] = true; setShadow(o); parent.add(o); rec.objs.push(o); };
     if (out.body) add(this.body, out.body);
     if (out.root) add(this.root, out.root);
@@ -641,7 +725,12 @@ class Pipo {
   /* ---------- humor, pose e ações ---------- */
   setEmotion(id) { if (EMOTIONS[id]) this.emotion = id; }
   setPose(id) { if (POSES[id] && id !== this.poseId) { this.poseId = id; this.loopT = 0; } }
-  play(name) { const A = ACTIONS[name]; if (!A) return; this.actSide = this.holdSide === 'R' ? 'L' : 'R'; this.action = { name, t: 0, dur: A.dur }; }
+  play(name) {
+    const A = ACTIONS[name]; if (!A) return;
+    const busy = [this.holdSide, this.bagSide];
+    this.actSide = !busy.includes('R') ? 'R' : !busy.includes('L') ? 'L' : this.holdSide === 'R' ? 'L' : 'R';
+    this.action = { name, t: 0, dur: A.dur };
+  }
   buildGoal(dt) {
     const g = this.goal, P = POSES[this.poseId] || POSES.neutral;
     Object.assign(g.body, { y: P.body.y, rx: P.body.rx, ry: P.body.ry, rz: P.body.rz, sx: 1, sy: 1, sz: 1 });
@@ -660,6 +749,14 @@ class Pipo {
       if (this.holdSide && held.grip) g.arms[this.holdSide].shape = this.holdShape = held.grip.shape;
     }
     for (const pr of P.props || []) if ((pr.attach === 'R' || pr.attach === 'L') && ITEMS[pr.id]?.grip) g.arms[pr.attach].shape = ITEMS[pr.id].grip.shape;
+    // bolsa de carregar (tote): vai na outra mão livre, de lado como a maleta; sem mão livre, fica no chão
+    this.bagSide = null; this.bagArm = null;
+    const bag = this.look.bag && ITEMS[this.look.bag.id];
+    if (bag && bag.carry && bag.grip) {
+      const busy = new Set((P.props || []).filter((p) => p.attach === 'R' || p.attach === 'L').map((p) => p.attach)); if (this.holdSide) busy.add(this.holdSide);
+      const free = (P.free || []).filter((s) => !busy.has(s));
+      if (free.length) { this.bagSide = free.includes('L') ? 'L' : free[0]; this.bagArm = ARM_HOLD[bag.grip.arm] || LOW_HOLD; copyArm(g.arms[this.bagSide], this.bagArm); g.arms[this.bagSide].shape = bag.grip.shape; }
+    }
     // rosto
     const f = this.faceGoal; Object.assign(f, FACE0, EMOTIONS[this.emotion]?.face || {});
     for (const part of ['eyes', 'brows', 'mouth']) { const id = this.over[part]; if (id && FACE_PRESETS[part][id]) Object.assign(f, FACE_PRESETS[part][id].set); }
@@ -681,6 +778,7 @@ class Pipo {
     }
     // a mão que segura um objeto continua segurando, mesmo dançando ou comemorando
     if (this.holdArm && this.holdSide && (P.loop || this.action)) { copyArm(g.arms[this.holdSide], this.holdArm); g.arms[this.holdSide].shape = this.holdShape; }
+    if (this.bagArm && this.bagSide && (P.loop || this.action) && !(this.action && this.actSide === this.bagSide)) { copyArm(g.arms[this.bagSide], this.bagArm); g.arms[this.bagSide].shape = bag.grip.shape; }
     // piscar
     const b = this.blink; b.t += dt;
     if (b.p < 0 && b.t > b.next) { b.p = 0; b.t = 0; b.next = rand(1.8, 4.8) * (Math.random() < 0.15 ? 0.15 : 1); }
@@ -757,23 +855,41 @@ class Pipo {
    * Raio da silhueta do corpo vestido, na direção (cx, cy), até onde a frente ainda tem altura `a`.
    * Só moeda e roupa (cachecol e gomos contam para a frente, não para a largura).
    */
-  shellEdge(cx, cy, a) {
+  shellEdge(cx, cy, a, z = a) { return Math.max(this.bodyEdge(cx, cy, a), this.obsEdge(cx, cy, z)); }
+  /** Só a roupa (sem roupa, a moeda não empurra o braço). */
+  bodyEdge(cx, cy, a) {
+    if (!this.shell.cloth.length) return 0;
     let hi = 1.2, lo = 0;
     for (let r = 1.16; r > 0.2; r -= 0.04) { if (this.shellZ(r * cx, r * cy, false) >= a) { lo = r; break; } hi = r; }
     if (!lo) return 0;
     for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (this.shellZ(m * cx, m * cy, false) >= a) lo = m; else hi = m; }
     return (lo + hi) / 2;
   }
+  /** Bolsas penduradas do lado: até onde elas vão nessa direção, na profundidade z. */
+  obsEdge(cx, cy, z, c = 0) {
+    let e = 0;
+    for (const ob of this.shell.obs) {
+      if (z < ob.z[0] - c || z > ob.z[1] + c) continue;
+      let r0 = 0, r1 = Infinity;
+      for (const [d, [lo, hi]] of [[cx, ob.x], [cy, ob.y]]) {
+        if (Math.abs(d) < 1e-6) { if (lo > 0 || hi < 0) { r1 = -1; break; } continue; }
+        const t0 = lo / d, t1 = hi / d; r0 = Math.max(r0, Math.min(t0, t1)); r1 = Math.min(r1, Math.max(t0, t1));
+      }
+      if (r1 >= r0 && r1 > 0) e = Math.max(e, r1);
+    }
+    return e;
+  }
   /**
    * Quanto um ponto do eixo do braço (manga de raio `ra`) está dentro do corpo vestido: pz é o
    * que falta para sair pela frente (ou por trás), pr o que falta para sair pelo lado.
    */
   armPen(p, ra, q) {
-    q.pz = q.pr = 0;
-    const r = Math.hypot(p.x, p.y) || 1e-6, a = Math.abs(p.z), c = ARMFIT.kappa * ra;
-    const pz = this.shellZ(p.x, p.y) + c - a; if (pz <= 0) return q;
-    const pr = this.shellEdge(p.x / r, p.y / r, a) + c - r; if (pr <= 0) return q;
-    q.pz = pz; q.pr = pr; q.sz = p.z >= 0 ? 1 : -1; return q;
+    q.pz = q.pr = 0; q.sz = p.z >= 0 ? 1 : -1;
+    const r = Math.hypot(p.x, p.y) || 1e-6, a = Math.abs(p.z), c = ARMFIT.kappa * ra, cx = p.x / r, cy = p.y / r;
+    const pz = this.shellZ(p.x, p.y) + c - a;
+    if (pz > 0) { const pb = this.bodyEdge(cx, cy, a) + c - r; if (pb > 0) { q.pz = pz; q.pr = pb; } }
+    const po = this.obsEdge(cx, cy, p.z, c) + c - r; if (po > 0) q.pr = Math.max(q.pr, po);
+    return q;
   }
   /** Aplica o afastamento da roupa ao braço, suavizado no tempo (sem tranco quando o gesto é rápido). */
   fitArm(A, st) {
@@ -795,7 +911,7 @@ class Pipo {
     // punho ao lado do corpo: o braço abre para fora; punho na frente (ou atrás): passa por cima.
     // Decidido pela pose original (não pelo braço já afastado), com transição larga.
     d.subVectors(T, S); const len0 = clamp(d.length(), ARM_MIN, ARM_MAX); W.copy(S).addScaledVector(d.normalize(), len0);
-    const rW = Math.hypot(W.x, W.y) || 1e-6, wR = smoothstep(0.72, 1.12, rW / (this.shellEdge(W.x / rW, W.y / rW, 0.02) || 1)), sg = W.z >= 0 ? 1 : -1;
+    const rW = Math.hypot(W.x, W.y) || 1e-6, wR = smoothstep(0.72, 1.12, rW / (this.shellEdge(W.x / rW, W.y / rW, 0.02, W.z) || 1)), sg = W.z >= 0 ? 1 : -1;
     let zDone = 0, rDone = 0;
     for (let it = 0; it < 3; it++) {
       d.subVectors(T, S); const len = clamp(d.length(), ARM_MIN, ARM_MAX); d.normalize(); W.copy(S).addScaledVector(d, len);
@@ -805,7 +921,7 @@ class Pipo {
         const q = qs[i], u = u0 + (1 - u0) * (i / (qs.length - 1));
         const ra = sl ? lerp(sl.r, K.armR, smoothstep(sl.len - 0.04, sl.len + 0.04, u * len)) : K.armR;
         p.copy(S).lerp(W, u); this.armPen(p, ra, q); q.u = u;
-        q.pz *= 1 - wR;
+        q.pz *= sh.cloth.length ? 1 - wR : 0;
         q.pr *= wR * smoothstep(0.25, 0.45, u); // perto do ombro a manga nasce dentro da roupa: não abre o braço por isso
         if (q.pz > 0 || q.pr > 0) any = true;
       }
@@ -820,7 +936,7 @@ class Pipo {
       }
       // para fora: abre o punho na direção radial dele
       let rB = 0; for (const q of qs) rB = Math.max(rB, q.pr / q.u);
-      if (rB > 0) { const wr = Math.hypot(W.x, W.y) || 1; rB = Math.min(rB, F.maxB - rDone); rDone += rB; W.x += (W.x / wr) * rB; W.y += (W.y / wr) * rB; }
+      if (rB > 0) { const wr = Math.hypot(W.x, W.y) || 1; rB = Math.min(rB, (sh.obs.length ? F.maxObs : F.maxB) - rDone); rDone += rB; W.x += (W.x / wr) * rB; W.y += (W.y / wr) * rB; }
       T.copy(W);
     }
     if (w < 1) { S.lerpVectors(S0, S, w); T.lerpVectors(T0, T, w); }
@@ -844,6 +960,12 @@ class Pipo {
       else { const f = ud.floor || { pos: [1.15, 0, 0.35], rot: [0, -0.4, 0] }; o.position.set(...f.pos); o.rotation.set(...f.rot); }
     }
     for (const r of this.poseRecs) if (r.held && r.prop && ITEMS[r.prop.id]?.grip) this.placeOnHand(r.held, r.prop.attach, ITEMS[r.prop.id].grip);
+    // bolsa carregada na mão, ou no chão quando as duas mãos estão ocupadas
+    const br = this.mounted.bag;
+    if (br && br.held) {
+      if (this.bagSide && br.item.grip) this.placeOnHand(br.held, this.bagSide, br.item.grip);
+      else { const f = br.held.userData.floor; br.held.quaternion.identity(); br.held.scale.setScalar(1); br.held.position.set(...f.pos); br.held.rotation.set(...f.rot); }
+    }
   }
   updateFace(k, force) {
     const f = this.face, g = this.faceGoal;
@@ -1314,45 +1436,61 @@ item('cachecol-natal', { name: 'Cachecol listrado', slot: 'scarf', rarity: 'even
   build: (c, ctx) => { const m = fabric('#FFFFFF', 'tricô', stripesTex('#B4473F', '#FBF6EE')); return { body: scarf(m, ctx) }; } });
 
 /* ---------- colares e broches ---------- */
-const NECK2D = [[-0.99, -0.06], [-0.88, -0.3], [-0.66, -0.5], [-0.34, -0.62], [0, -0.66], [0.34, -0.62], [0.66, -0.5], [0.88, -0.3], [0.99, -0.06]];
-const NECK_BACK = (ctx) => { const d = -0.24 - (ctx.top ? 0.05 : 0) - (ctx.outer ? 0.05 : 0); return [[1.03, 0.0, -0.06], [0.75, 0.1, d], [0, 0.14, d], [-0.75, 0.1, d], [-1.03, 0.0, -0.06]]; };
-function chainGeo(points, link = 0.017, step = 0.04) {
-  const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'), len = curve.getLength(), n = Math.floor(len / step), geos = [];
-  const base = new THREE.TorusGeometry(link, link * 0.34, 6, 12), T = V(), up = V(0, 0, 1), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), P = V();
-  for (let i = 0; i <= n; i++) {
+/* Colares: dão a volta inteira no corpo vestido. Na frente seguem a gola, passam por cima dos
+   ombros (acima do braço e por fora da roupa) e nas costas ficam acima da gola de trás e do capuz. */
+const NECK_FRONT = [[-0.86, -0.3], [-0.66, -0.5], [-0.34, -0.62], [0, -0.66], [0.34, -0.62], [0.66, -0.5], [0.86, -0.3]];
+const NECK_BACK = [[0.8, 0.06], [0.5, -0.12], [0, -0.2], [-0.5, -0.12], [-0.8, 0.06]];
+const SHOULDER = [0.95, 0.16];
+const overL = { over: [-SHOULDER[0], SHOULDER[1]] }, overR = { over: SHOULDER };
+const onBack = (pts, dy = 0) => pts.map(([x, y]) => [x, y + dy, -1]);
+/** Volta das costas (da direita para a esquerda). Com capuz, deita por cima da borda enrolada dele. */
+function neckBack(ctx, dy = 0) {
+  if (!ctx.hood) return onBack(NECK_BACK, dy);
+  return [0.82, 0.55, 0.25, 0, -0.25, -0.55, -0.82].map((x) => [x, neckY(CLOTH.top, x) + CLOTH.top.bevel * 0.8 + dy * 0.3, -1]);
+}
+function neckLoop(ctx, lift = 0.022, low = 0, n = 180) {
+  const f = NECK_FRONT.map(([x, y]) => [x, y - (Math.abs(x) < 0.5 ? low : 0), 1]);
+  return bodyPath([...f, overR, ...neckBack(ctx), overL], lift, ctx, { closed: true, n });
+}
+/** Elos de corrente ao longo do caminho, deitados sobre o corpo (a normal do caminho diz para onde é "fora"). */
+function chainGeo(path, link = 0.017, step = 0.04, closed = true) {
+  const curve = new THREE.CatmullRomCurve3(path.pts, closed, 'centripetal'), len = curve.getLength(), n = Math.floor(len / step), geos = [];
+  const base = new THREE.TorusGeometry(link, link * 0.34, 6, 12), T = V(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4(), P = V();
+  for (let i = 0; i < n + (closed ? 0 : 1); i++) {
     const t = i / n; curve.getPointAt(t, P); curve.getTangentAt(t, T);
-    const xA = T.clone(), zA = up.clone().addScaledVector(T, -up.dot(T)).normalize(), yA = V().crossVectors(zA, xA);
+    const up = path.refAt(t), xA = T.clone(), zA = up.clone().addScaledVector(T, -up.dot(T)).normalize(), yA = V().crossVectors(zA, xA);
     m4.makeBasis(xA, yA, zA); q.setFromRotationMatrix(m4);
     if (i % 2) q.multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), Math.PI / 2));
     geos.push(base.clone().applyMatrix4(new THREE.Matrix4().compose(P, q, V(1.25, 1, 1))));
   }
   return mergeGeometries(geos);
 }
-function beadsGeo(points, r, step) { const curve = new THREE.CatmullRomCurve3(points, false, 'centripetal'), n = Math.floor(curve.getLength() / step), base = new THREE.SphereGeometry(r, 12, 9), gs = []; for (let i = 0; i <= n; i++) gs.push(base.clone().translate(...curve.getPointAt(i / n).toArray())); return mergeGeometries(gs); }
-function neckPath(ctx, lift = 0.022, low = 0) { const pts = NECK2D.map(([x, y]) => [x, y - (Math.abs(x) < 0.5 ? low : 0)]); return frontPath(pts, lift, ctx, 70); }
+function beadsGeo(points, r, step, closed = true) { const curve = new THREE.CatmullRomCurve3(points, closed, 'centripetal'), n = Math.floor(curve.getLength() / step), base = new THREE.SphereGeometry(r, 12, 9), gs = []; for (let i = 0; i < n + (closed ? 0 : 1); i++) gs.push(base.clone().translate(...curve.getPointAt(i / n).toArray())); return mergeGeometries(gs); }
+const lowestFront = (pts) => pts.reduce((a, p) => (p.z > 0 && p.y < a.y ? p : a), pts[0]);
 item('corrente-ouro', { name: 'Corrente dourada', slot: 'neck', rarity: 'raro', unlock: 'desafio', coll: ['streetwear', 'luxo'], thumb: 'worn',
-  build: (c, ctx) => { const m = metal(COL.metalGold, 0.3), f = neckPath(ctx); return { body: grp('GoldChain', mesh(chainGeo(f), m), mesh(sweep([f[f.length - 1], ...NECK_BACK(ctx).map((p) => V(...p)), f[0]], 0.01, { segs: 40, radial: 6 }), m)) }; } });
+  build: (c, ctx) => ({ body: grp('GoldChain', mesh(chainGeo(neckLoop(ctx, 0.024)), metal(COL.metalGold, 0.3))) }) });
 item('corrente-prata', { name: 'Corrente prateada', slot: 'neck', rarity: 'incomum', thumb: 'worn',
-  build: (c, ctx) => { const m = metal(COL.metalSilver, 0.28), f = neckPath(ctx); return { body: grp('SilverChain', mesh(chainGeo(f, 0.014, 0.034), m), mesh(sweep([f[f.length - 1], ...NECK_BACK(ctx).map((p) => V(...p)), f[0]], 0.009, { segs: 40, radial: 6 }), m)) }; } });
+  build: (c, ctx) => ({ body: grp('SilverChain', mesh(chainGeo(neckLoop(ctx, 0.02), 0.014, 0.034), metal(COL.metalSilver, 0.28))) }) });
 item('pingente', { name: 'Colar com pingente', slot: 'neck', rarity: 'epico', unlock: 'meta-compartilhada', thumb: 'worn', coll: ['namorados'],
-  build: (c, ctx) => { const f = neckPath(ctx, 0.015, 0.04), m = metal(COL.metalGold, 0.3), low = f[Math.floor(f.length / 2)];
-    return { body: grp('Pendant', mesh(sweep([...f, ...NECK_BACK(ctx).map((p) => V(...p))], 0.008, { closed: true, segs: 140, radial: 6 }), lacquer(COL.choco, 0.5)), mesh(extrude(shapeHeart(0.07), 0.02, 0.012), m, [low.x, low.y - 0.08, low.z + 0.035])) }; } });
+  build: (c, ctx) => { const L = neckLoop(ctx, 0.015, 0.04), low = lowestFront(L.pts);
+    return { body: grp('Pendant', mesh(sweep(L.pts, 0.008, { closed: true, segs: 200, radial: 6 }), lacquer(COL.choco, 0.5)), mesh(extrude(shapeHeart(0.07), 0.02, 0.012), metal(COL.metalGold, 0.3), [low.x, low.y - 0.08, dressedZ(low.x, low.y - 0.08, ctx) + 0.03])) }; } });
 item('perolas', { name: 'Colar de pérolas', slot: 'neck', rarity: 'raro', thumb: 'worn', coll: ['luxo'],
-  build: (c, ctx) => { const f = neckPath(ctx, 0.03); return { body: grp('Pearls', mesh(beadsGeo(f, 0.028, 0.058), pearlM()), mesh(sweep([f[f.length - 1], ...NECK_BACK(ctx).map((p) => V(...p)), f[0]], 0.008, { segs: 30, radial: 6 }), pearlM())) }; } });
+  build: (c, ctx) => ({ body: grp('Pearls', mesh(beadsGeo(neckLoop(ctx, 0.03).pts, 0.028, 0.058), pearlM())) }) });
 item('estetoscopio', { name: 'Estetoscópio', slot: 'neck', rarity: 'raro', coll: ['enfermagem'], thumb: 'worn',
-  build: (c, ctx) => { const tube = lacquer('#3E4A57', 0.5), met = metal(COL.metalSilver, 0.3), lz = (x, y) => V(x, y, surfaceZ(x, y, ctx) + 0.03);
-    const left = [lz(-0.99, 0.02), lz(-0.86, -0.28), lz(-0.62, -0.5), lz(-0.46, -0.7), lz(-0.42, -0.86)], right = [lz(0.99, 0.02), lz(0.86, -0.28), lz(0.63, -0.48), lz(0.52, -0.6)];
-    const back = NECK_BACK(ctx).map((p) => V(p[0], p[1] + 0.02, p[2]));
-    return { body: grp('Stethoscope', mesh(sweep([...left.slice().reverse(), ...back.slice().reverse(), ...right.slice()].map((p) => p), 0.022, { segs: 140, radial: 10 }), tube),
-      mesh(G.cyl(0.07, 0.07, 0.035, 28), met, [left[4].x, left[4].y - 0.06, left[4].z + 0.01], [Math.PI / 2, 0, 0]), mesh(G.torus(0.07, 0.012, 8, 28), lacquer('#3E4A57'), [left[4].x, left[4].y - 0.06, left[4].z + 0.03]),
-      mesh(sweep([right[3], V(right[3].x - 0.05, right[3].y - 0.08, right[3].z + 0.01), V(right[3].x - 0.02, right[3].y - 0.16, right[3].z + 0.01)], 0.01, { segs: 10, radial: 6 }), met), mesh(G.sphere(0.022), lacquer('#2B2724'), [right[3].x - 0.02, right[3].y - 0.17, right[3].z + 0.01])) }; } });
+  build: (c, ctx) => { const tube = lacquer('#3E4A57', 0.5), met = metal(COL.metalSilver, 0.3);
+    const L = bodyPath([[-0.42, -0.86, 1], [-0.46, -0.7, 1], [-0.62, -0.5, 1], [-0.86, -0.28, 1], overL, ...neckBack(ctx, 0.02).reverse(), overR, [0.86, -0.28, 1], [0.63, -0.48, 1], [0.52, -0.6, 1]], 0.032, ctx, { n: 180 });
+    const a = L.pts[0], b = L.pts[L.pts.length - 1];
+    return { body: grp('Stethoscope', mesh(sweep(L.pts, 0.022, { segs: 200, radial: 10 }), tube),
+      mesh(G.cyl(0.07, 0.07, 0.035, 28), met, [a.x, a.y - 0.06, a.z + 0.01], [Math.PI / 2, 0, 0]), mesh(G.torus(0.07, 0.012, 8, 28), lacquer('#3E4A57'), [a.x, a.y - 0.06, a.z + 0.03]),
+      mesh(sweep([b, V(b.x - 0.05, b.y - 0.08, b.z + 0.01), V(b.x - 0.02, b.y - 0.16, b.z + 0.01)], 0.01, { segs: 10, radial: 6 }), met), mesh(G.sphere(0.022), lacquer('#2B2724'), [b.x - 0.02, b.y - 0.17, b.z + 0.01])) }; } });
 item('medalha', { name: 'Medalha', slot: 'neck', rarity: 'epico', unlock: 'desafio', thumb: 'worn',
-  build: (c, ctx) => { const m = metal(COL.metalGold, 0.3), rib = fabric(COL.wine), z = (x, y) => surfaceZ(x, y, ctx) + 0.03, mz = z(0, -0.68) + 0.03;
-    return { body: grp('Medal', mesh(sweep([[-0.62, -0.18, z(-0.62, -0.18)], [-0.3, -0.45, z(-0.3, -0.45)], [-0.04, -0.6, mz]], 0.04, { segs: 20, radial: 8, sx: 1.4, sy: 0.3, ref: [0, 0, 1] }), rib), mesh(sweep([[0.62, -0.18, z(0.62, -0.18)], [0.3, -0.45, z(0.3, -0.45)], [0.04, -0.6, mz]], 0.04, { segs: 20, radial: 8, sx: 1.4, sy: 0.3, ref: [0, 0, 1] }), rib),
+  build: (c, ctx) => { const m = metal(COL.metalGold, 0.3), mz = dressedZ(0, -0.68, ctx) + 0.06;
+    const L = bodyPath([{ p: [-0.04, -0.6, mz], n: [0, 0, 1] }, [-0.3, -0.45, 1], [-0.62, -0.2, 1], [-0.84, 0.0, 1], overL, ...neckBack(ctx).reverse(), overR, [0.84, 0.0, 1], [0.62, -0.2, 1], [0.3, -0.45, 1], { p: [0.04, -0.6, mz], n: [0, 0, 1] }], 0.03, ctx, { n: 160 });
+    return { body: grp('Medal', mesh(sweep(L.pts, 0.04, { segs: 200, radial: 8, sx: 1.4, sy: 0.3, refAt: L.refAt }), fabric(COL.wine)),
       mesh(extrude(shapeCircle(0.11), 0.025, 0.012), m, [0, -0.74, mz + 0.01]), mesh(extrude(shapeStar(0.06, 0.027), 0.012, 0.005), m, [0, -0.74, mz + 0.032])) }; } });
 item('colar-havaiano', { name: 'Colar havaiano', slot: 'neck', rarity: 'evento', coll: ['carnaval'], season: true, thumb: 'worn',
-  build: (c, ctx) => { const f = neckPath(ctx, 0.05, 0.05), g = grp('Lei'); const cols = [COL.rose, COL.butter, '#FBF6EE', COL.sage];
-    cols.forEach((cc, k) => { const pts = f.filter((_, i) => i % 4 === k); if (pts.length > 2) g.add(mesh(mergeGeometries(pts.map((p) => new THREE.SphereGeometry(0.05, 12, 9).translate(p.x, p.y, p.z))), fabric(cc))); }); return { body: g }; } });
+  build: (c, ctx) => { const L = neckLoop(ctx, 0.05, 0.05, 110), g = grp('Lei'); const cols = [COL.rose, COL.butter, '#FBF6EE', COL.sage];
+    cols.forEach((cc, k) => { const pts = L.pts.filter((_, i) => i % 4 === k); if (pts.length > 2) g.add(mesh(mergeGeometries(pts.map((p) => new THREE.SphereGeometry(0.05, 12, 9).translate(p.x, p.y, p.z))), fabric(cc))); }); return { body: g }; } });
 function brooch(name, build) { return { slot: 'brooch', thumb: 'worn', build: (c, ctx) => { const x = 0.52, y = -0.6, z = surfaceZ(x, y, ctx) + 0.034; return { body: at(build(c), [x, y, z]) }; }, name }; }
 item('broche-flor', { rarity: 'comum', colors: ['rose', 'cream', 'butter', 'sage'], ...brooch('Broche de flor', (c) => { const m = fabric(c === 'butter' ? COL.butter : c), g = grp('FlowerPin', mesh(G.sphere(0.03), vinyl(COL.gold))); for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; g.add(mesh(G.sphere(1, 14, 10), m, [Math.cos(a) * 0.045, Math.sin(a) * 0.045, -0.005], [0, 0, a], [0.04, 0.028, 0.016])); } return g; }) });
 item('broche-estrela', { rarity: 'incomum', ...brooch('Broche de estrela', () => mesh(extrude(shapeStar(0.07, 0.032), 0.016, 0.008), metal(COL.metalGold, 0.32))) });
@@ -1451,26 +1589,43 @@ shoeItem('chinelos', 'Chinelos', 'chinelo', { rarity: 'comum', colors: ['blue', 
 shoeItem('pantufas', 'Pantufas', 'pantufa', { rarity: 'incomum', colors: ['cream', 'rose', 'blue', 'grey'], coll: ['cozy'] });
 
 /* ---------- bolsas ---------- */
-const STRAP = { segs: 80, radial: 8, sx: 1.8, sy: 0.38, ref: [0, 0, 1] };
+/** Até onde o corpo vestido vai para o lado (x) na altura y. */
+function sideX(y, ctx) { for (let x = 1.26; x > 0; x -= 0.01) if (Math.max(dressedZ(x, y, ctx, 1), dressedZ(x, y, ctx, -1)) > 0.03) return x; return 0; }
+/* Bolsas penduradas de lado, como se carrega de verdade: a face larga para fora, encostada na
+   lateral do corpo, e a alça passando por fora da roupa e por cima do ombro. Cada uma diz onde
+   está (obstacle), para o braço passar por fora dela. */
 item('transversal', { name: 'Bolsa transversal', slot: 'bag', rarity: 'comum', colors: ['earth', 'black', 'olive', 'cream'], thumb: 'worn',
-  build: (c, ctx) => { const m = lacquer(hexOf(c), 0.6), f = frontPath([[0.97, -0.12], [0.62, -0.38], [0.2, -0.56], [-0.3, -0.7], [-0.62, -0.78]], 0.03, ctx, 50);
-    const bz = surfaceZ(-0.8, -0.82, ctx) + 0.08; const back = [V(1.05, -0.05, -0.05), V(0.6, -0.4, -0.3), V(-0.5, -0.8, -0.3), V(-0.95, -0.85, -0.05)];
-    return { body: grp('Crossbody', mesh(sweep([...back.slice(0, 2).reverse(), ...f], 0.03, STRAP), fabric(hexOf(c))), mesh(sweep(back.slice(2).concat([V(-0.86, -0.82, bz - 0.04)]), 0.03, { ...STRAP, ref: null, sx: 1, sy: 1 }), fabric(hexOf(c))),
-      mesh(G.rbox(0.34, 0.25, 0.11, 0.05), m, [-0.82, -0.86, bz]), mesh(G.rbox(0.35, 0.14, 0.02, 0.02), m, [-0.82, -0.8, bz + 0.06], [-0.12, 0, 0]), mesh(G.rbox(0.05, 0.04, 0.02, 0.008), metal(COL.metalGold), [-0.82, -0.86, bz + 0.07])) }; } });
+  build: (c, ctx) => {
+    const m = lacquer(hexOf(c), 0.6), yT = -0.57, yC = -0.695, bx = -(sideX(yT, ctx) + 0.062), hz = 0.15;
+    const bag = at(grp('Bag', mesh(G.rbox(0.34, 0.25, 0.11, 0.05), m), mesh(G.rbox(0.35, 0.14, 0.02, 0.02), m, [0, 0.06, 0.06], [-0.12, 0, 0]), mesh(G.rbox(0.05, 0.04, 0.02, 0.008), metal(COL.metalGold), [0, 0, 0.072])), [bx, yC, 0], [0, -Math.PI / 2, 0]);
+    const diag = [[-0.78, -0.56], [-0.5, -0.6], [-0.1, -0.6], [0.3, -0.5], [0.62, -0.33], [0.86, -0.08]];
+    const L = bodyPath([{ p: [bx, yT + 0.01, hz], n: [0, 1, 0] }, ...diag.map(([x, y]) => [x, y, 1]), overR, ...diag.slice().reverse().map(([x, y]) => [x, y, -1]), { p: [bx, yT + 0.01, -hz], n: [0, 1, 0] }], 0.028, ctx, { n: 220 });
+    return { body: grp('Crossbody', mesh(sweep(L.pts, 0.03, { segs: 260, radial: 8, sx: 1.8, sy: 0.38, refAt: L.refAt }), fabric(hexOf(c))), bag),
+      obstacle: { x: [bx - 0.062, bx + 0.062], y: [yC - 0.13, yT + 0.03], z: [-0.18, 0.18] } };
+  } });
 item('shoulder', { name: 'Shoulder bag', slot: 'bag', rarity: 'incomum', colors: ['black', 'wine', 'cream', 'rose'], coll: ['streetwear'], thumb: 'worn',
-  build: (c, ctx) => { const m = lacquer(hexOf(c), 0.55), bz = surfaceZ(-0.72, -0.62, ctx) + 0.07;
-    const pts = [V(-0.72, -0.5, bz - 0.02), V(-0.86, -0.1, surfaceZ(-0.86, -0.1, ctx) + 0.025), V(-0.82, 0.35, surfaceZ(-0.82, 0.35, ctx) + 0.03), V(-0.9, 0.46, 0), V(-0.8, 0.35, -0.25), V(-0.85, -0.2, -0.26), V(-0.8, -0.6, -0.2)];
-    return { body: grp('Shoulder', mesh(sweep(pts, 0.025, { segs: 60, radial: 8 }), m), mesh(G.capsule(0.11, 0.24, 18), m, [-0.72, -0.62, bz], [0, 0, Math.PI / 2 + 0.25], [1, 1, 0.55]), mesh(G.rbox(0.05, 0.03, 0.02, 0.008), metal(COL.metalGold), [-0.72, -0.6, bz + 0.065])) }; } });
+  build: (c, ctx) => {
+    // bolsa baguete, de lado embaixo do braço, com a alça curta por cima do ombro
+    const m = lacquer(hexOf(c), 0.55), yC = -0.5, bx = -(sideX(yC + 0.08, ctx) + 0.066), zc = 0, hz = 0.2;
+    const bag = grp('Bag', mesh(G.capsule(0.1, 0.2, 18), m, [bx, yC, zc], [Math.PI / 2, 0, 0], [0.6, 1, 1]), mesh(G.rbox(0.02, 0.05, 0.04, 0.008), metal(COL.metalGold), [bx - 0.06, yC + 0.03, zc]));
+    const L = bodyPath([{ p: [bx, yC + 0.085, zc + hz - 0.03], n: [-1, 0, 0] }, { over: [-0.97, 0.07] }, { p: [bx, yC + 0.085, zc - hz + 0.03], n: [-1, 0, 0] }], 0.022, ctx, { n: 120 });
+    return { body: grp('Shoulder', mesh(sweep(L.pts, 0.02, { segs: 150, radial: 8, sx: 1.5, sy: 0.5, refAt: L.refAt }), m), bag),
+      obstacle: { x: [bx - 0.066, bx + 0.066], y: [yC - 0.1, yC + 0.1], z: [zc - hz, zc + hz] } };
+  } });
 item('pochete', { name: 'Pochete', slot: 'bag', rarity: 'incomum', colors: ['black', 'olive', 'rose', 'blue'], thumb: 'worn',
   build: (c, ctx) => { const y = -0.76, z = surfaceZ(0, y, ctx), w = Math.sqrt(1 - y * y) + 0.06 + (ctx.top ? 0.07 : 0) + (ctx.outer ? 0.1 : 0);
     return { body: grp('BeltBag', mesh(ringTube(ringPts(y, w + 0.02, Math.max(z, 0.21) + 0.05), 0.03, 0.5, 1), fabric('#2B2724')), mesh(G.capsule(0.09, 0.3, 18), lacquer(hexOf(c), 0.55), [0, y, z + 0.08], [0, 0, Math.PI / 2], [1, 1, 0.7]), mesh(G.rbox(0.36, 0.012, 0.02, 0.004), metal(COL.metalSilver), [0, y + 0.03, z + 0.145]), mesh(G.rbox(0.07, 0.05, 0.03, 0.01), lacquer('#2B2724'), [0.42, y, z + 0.05])) }; } });
-item('tote', { name: 'Tote bag', slot: 'bag', rarity: 'comum', colors: ['cream', 'sage', 'butter', 'rose'], coll: ['lifestyle'],
-  build: (c) => { const m = fabric(c === 'butter' ? COL.butter : c), g = grp('Tote', mesh(G.rbox(0.34, 0.38, 0.07, 0.02), m, [0, -0.2, 0]), mesh(G.rbox(0.345, 0.05, 0.072, 0.01), fabric(COL.choco), [0, -0.12, 0]));
+// tote: vai na mão pelas alças, de lado (como a maleta); sem mão livre, fica no chão do lado do pé
+item('tote', { name: 'Tote bag', slot: 'bag', rarity: 'comum', colors: ['cream', 'sage', 'butter', 'rose'], coll: ['lifestyle'], carry: true,
+  build: (c) => { const m = fabric(c === 'butter' ? COL.butter : c), g = grp(null, mesh(G.rbox(0.34, 0.38, 0.07, 0.02), m, [0, -0.2, 0]), mesh(G.rbox(0.345, 0.05, 0.072, 0.01), fabric(COL.choco), [0, -0.12, 0]));
     for (const zz of [-0.025, 0.025]) g.add(mesh(sweep([[-0.11, -0.02, zz], [-0.1, 0.22, zz], [0.1, 0.22, zz], [0.11, -0.02, zz]], 0.014, { segs: 20, radial: 6 }), m));
-    return { body: at(g, [-0.92, -0.42, 0.33], [0, -0.25, 0.06]) }; } });
+    return held('Tote', g, { floor: { pos: [-1.2, 0.39, 0.12], rot: [0, -Math.PI / 2 + 0.3, 0] } }); } });
 item('mochila', { name: 'Mochila', slot: 'bag', rarity: 'incomum', colors: ['olive', 'blue', 'earth', 'black', 'rose'], coll: ['universitario', 'viagem'],
   build: (c, ctx) => { const m = fabric(c), d = (ctx.outer ? 0.08 : ctx.top ? 0.05 : 0) + (ctx.hood ? 0.04 : 0), g = grp('Backpack', mesh(G.rbox(0.92, 1.05, 0.32, 0.14), m, [0, -0.12, -0.42 - d]), mesh(G.rbox(0.62, 0.42, 0.12, 0.08), m, [0, -0.36, -0.62 - d]), mesh(G.rbox(0.4, 0.02, 0.02, 0.006), metal(COL.metalSilver), [0, -0.16, -0.69 - d]));
-    for (const s of [-1, 1]) { const fz = (x, y) => surfaceZ(x, y, ctx) + 0.025; g.add(mesh(sweep([V(s * 0.55, 0.32, -0.3 - d), V(s * 0.95, 0.3, -0.06), V(s * 0.87, 0.12, fz(s * 0.87, 0.12)), V(s * 0.84, -0.45, fz(s * 0.84, -0.45)), V(s * 0.94, -0.72, 0.02), V(s * 0.6, -0.72, -0.3 - d)], 0.032, { segs: 60, radial: 8, sx: 1.6, sy: 0.45, ref: [0, 0, 1] }), fabric('#2B2724'))); }
+    for (const s of [-1, 1]) {
+      const L = bodyPath([{ p: [s * 0.46, 0.3, -0.27 - d], n: [0, 0.4, -1] }, [s * 0.78, 0.2, -1], { over: [s * SHOULDER[0], SHOULDER[1]] }, [s * 0.88, -0.12, 1], [s * 0.84, -0.42, 1], { over: [s * 0.8, -0.6] }, [s * 0.66, -0.64, -1], { p: [s * 0.5, -0.64, -0.27 - d], n: [0, 0, -1] }], 0.026, ctx, { n: 140 });
+      g.add(mesh(sweep(L.pts, 0.032, { segs: 150, radial: 8, sx: 1.6, sy: 0.45, refAt: L.refAt }), fabric('#2B2724')));
+    }
     return { body: g }; } });
 item('mala', { name: 'Mala de viagem', slot: 'bag', rarity: 'raro', colors: ['sage', 'butter', 'blue', 'rose', 'black'], coll: ['viagem'],
   build: (c) => { const m = lacquer(c === 'butter' ? COL.butter : hexOf(c), 0.45), met = metal(COL.metalSilver, 0.35), g = grp('Suitcase', mesh(G.rbox(0.52, 0.74, 0.28, 0.07), m, [0, 0.43, 0]));
@@ -1596,6 +1751,7 @@ const GRIPS = {
   'guarda-chuva': { type: 'wrap', r: 0.016, anchor: [0, 0.12, 0], face: [Xa, [0, -1, 0]], arm: 'up' },
   prancheta: { type: 'flat', anchor: [0, -0.06, -0.011], arm: 'show' },
   maleta: { type: 'wrap', r: 0.016, anchor: [0, 0.05, 0], axis: Xa, face: [Y, [0, -1, 0]], arm: 'low' },
+  tote: { type: 'wrap', r: 0.03, anchor: [0, 0.205, 0], axis: Xa, face: [Y, [0, -1, 0]], arm: 'low' },
   presente: { type: 'tray', anchor: [0, -0.13, -0.12], arm: 'tray' },
   balao: { type: 'wrap', r: 0.008, anchor: [0, 0.03, 0], arm: 'hold' },
   abobora: { type: 'wrap', r: 0.012, anchor: [0, 0.03, 0], axis: Xa, face: [Y, [0, -1, 0]], arm: 'low' },

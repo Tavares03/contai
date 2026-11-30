@@ -190,7 +190,7 @@ describe('braços com roupa', () => {
       }
       return worst;
     };
-    const looks: Look[] = [{ top: 'moletom' }, { top: 'hoodie', outer: 'puffer', scarf: 'cachecol' }, { top: 'camiseta', outer: 'jeans' }];
+    const looks: Look[] = [{ top: 'moletom' }, { top: 'hoodie', outer: 'puffer', scarf: 'cachecol' }, { top: 'camiseta', outer: 'jeans' }, { bag: 'transversal' }, { top: 'moletom', bag: 'shoulder' }, { bag: 'tote' }];
     const fails: string[] = [];
     for (const [pose, action] of [['dancing'], ['neutral', 'wave'], ['neutral', 'giggle'], ['neutral', 'yawn'], ['neutral', 'stretch'], ['neutral', 'celebrate'], ['neutral', 'checkWatch']]) {
       const base = jerk({}, pose, action);
@@ -212,5 +212,105 @@ describe('pulso com manga comprida', () => {
     // o punho da manga fica antes do relógio (mais perto do ombro)
     const cuffY = -K.fore + 0.075, watchY = -K.fore + 0.085 - 0.05;
     expect(watchY).toBeLessThan(cuffY - 0.02);
+  });
+});
+
+describe('alças, colares e bolsas', () => {
+  const STRAPPED: [string, string][] = [
+    ['neck', 'corrente-ouro'], ['neck', 'corrente-prata'], ['neck', 'pingente'], ['neck', 'perolas'], ['neck', 'estetoscopio'], ['neck', 'medalha'], ['neck', 'colar-havaiano'],
+    ['bag', 'transversal'], ['bag', 'shoulder'], ['bag', 'mochila'],
+  ];
+  const OUTFITS: Look[] = [{}, { top: 'moletom' }, { top: 'hoodie', outer: 'puffer' }, { top: 'camiseta', outer: 'jeans' }, { top: 'hoodie', outer: 'jaleco' }];
+
+  it('alça e corrente ficam por fora da roupa e da moeda (nada enterrado)', () => {
+    const fails: string[] = [];
+    const v = new THREE.Vector3(), n = new THREE.Vector3(), lv = new THREE.Vector3(), ln = new THREE.Vector3(), nm = new THREE.Matrix3();
+    for (const [slot, id] of STRAPPED)
+      for (const outfit of OUTFITS) {
+        const p = make({ ...outfit, [slot]: id });
+        const inv = p.body.matrixWorld.clone().invert(), toLocal = new THREE.Matrix3().setFromMatrix4(inv), toWorld = new THREE.Matrix3().setFromMatrix4(p.body.matrixWorld);
+        let total = 0, buried = 0;
+        for (const root of p.mounted[slot].objs)
+          root.traverse((m: any) => {
+            if (!m.isMesh) return;
+            const pos = m.geometry.attributes.position, nor = m.geometry.attributes.normal, step = Math.max(1, Math.floor(pos.count / 160));
+            nm.getNormalMatrix(m.matrixWorld);
+            for (let i = 0; i < pos.count; i += step) {
+              v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+              n.fromBufferAttribute(nor, i).applyMatrix3(nm).normalize();
+              // "para fora do corpo" naquele ponto: para a frente/trás no peito e nas costas, para o lado na borda
+              lv.copy(v).applyMatrix4(inv); ln.copy(n).applyMatrix3(toLocal).normalize();
+              const out = new THREE.Vector3(lv.x, lv.y, lv.z * 4).normalize();
+              if (ln.dot(out) < 0.5) continue; // só o lado de fora da alça (o de baixo encosta na roupa, e é para encostar)
+              total++;
+              const dir = out.clone().applyMatrix3(toWorld).normalize();
+              let hits: any[];
+              try { hits = new THREE.Raycaster(v.clone().addScaledVector(dir, 0.6), dir.clone().negate()).intersectObject(p.root, true); } catch { total--; continue; } // three.js tropeça em triângulo degenerado
+              const h = hits.find((x: any) => visible(x.object) && !isArm(p, x.object));
+              let item: string | null = null;
+              for (let o = h?.object; o && !item; o = o.parent) item = o.userData?.item ?? null;
+              // enterrado = alguma outra coisa (roupa, moeda) aparece antes de chegar no ponto
+              // (até 0,015 é só o elo encostando no tecido)
+              if (h && item !== id && h.distance < 0.6 - 0.015) buried++;
+            }
+          });
+        if (buried / total > 0.04) fails.push(`${id} com ${JSON.stringify(outfit)}: ${buried}/${total} pontos enterrados`);
+      }
+    expect(fails).toEqual([]);
+  }, 60000);
+
+  it('bolsas penduradas ficam de lado, encostadas por fora do corpo', () => {
+    for (const id of ['transversal', 'shoulder'])
+      for (const outfit of OUTFITS) {
+        const p = make({ ...outfit, bag: id });
+        const bag = p.mounted.bag.objs[0].children.find((o: any) => o.name === 'Bag');
+        const box = new THREE.Box3().setFromObject(bag).applyMatrix4(p.body.matrixWorld.clone().invert());
+        const size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+        expect(size.x, `${id} ${JSON.stringify(outfit)} fina no x (de lado)`).toBeLessThan(size.z * 0.6);
+        // a lateral do corpo nessa altura, vista de fora (ignorando a bolsa e os braços)
+        const from = bodyPt(p, -3, mid.y, 0), to = bodyPt(p, 0, mid.y, 0);
+        const hit = new THREE.Raycaster(from, to.clone().sub(from).normalize()).intersectObject(p.root, true).find((x: any) => visible(x.object) && x.object.userData.item !== id && !isArm(p, x.object) && (() => { for (let o = x.object; o; o = o.parent) if (o.userData?.item === id) return false; return true; })());
+        const edge = hit!.point.clone().applyMatrix4(p.body.matrixWorld.clone().invert()).x;
+        expect(box.max.x, `${id} ${JSON.stringify(outfit)} não entra no corpo`).toBeLessThanOrEqual(edge + 0.012);
+      }
+  });
+
+  it('o braço passa por fora da bolsa pendurada', () => {
+    for (const id of ['transversal', 'shoulder'])
+      for (const outfit of [{}, { top: 'moletom' }, { outer: 'puffer' }] as Look[])
+        for (const pose of ['neutral', 'sad', 'bored']) {
+          const p = make({ ...outfit, bag: id }, pose);
+          const ob = p.mounted.bag.obstacle, A = p.arms.L, inv = p.body.matrixWorld.clone().invert();
+          for (let u = 0.45; u <= 0.95; u += 0.1) {
+            const q = A.S.clone().lerp(A.W, u).applyMatrix4(inv), m = 0.02;
+            const inside = q.x > ob.x[0] + m && q.x < ob.x[1] - m && q.y > ob.y[0] + m && q.y < ob.y[1] - m && q.z > ob.z[0] + m && q.z < ob.z[1] - m;
+            expect(inside, `${id} ${JSON.stringify(outfit)} ${pose} u=${u.toFixed(2)}`).toBe(false);
+          }
+        }
+  });
+
+  it('a tote vai na mão, de lado como a maleta; sem mão livre, fica no chão', () => {
+    const p = make({ bag: 'tote' });
+    const tote = p.mounted.bag.held, inv = p.body.matrixWorld.clone().invert();
+    const box = new THREE.Box3().setFromObject(tote).applyMatrix4(inv), size = box.getSize(new THREE.Vector3());
+    expect(size.x).toBeLessThan(size.z * 0.5);
+    const handle = tote.localToWorld(new THREE.Vector3(0, 0.205, 0)), grip = p.gripPoint('L', new THREE.Vector3());
+    expect(handle.distanceTo(grip)).toBeLessThan(0.1);
+    // com café na outra mão, as duas coisas ficam seguradas
+    const q = make({ bag: 'tote', hand: 'cafe' });
+    expect(q.bagSide).toBe('L');
+    expect(q.holdSide).toBe('R');
+    // mãos na cintura: a tote fica em pé no chão
+    const r = make({ bag: 'tote' }, 'handsOnHips');
+    expect(r.bagSide).toBeNull();
+    const fb = new THREE.Box3().setFromObject(r.mounted.bag.held);
+    expect(fb.min.y).toBeGreaterThan(-0.02);
+    expect(fb.min.y).toBeLessThan(0.05);
+  });
+
+  it('acenar com a tote na mão usa a outra mão', () => {
+    const p = make({ bag: 'tote' });
+    p.play('wave');
+    expect(p.actSide).toBe('R');
   });
 });

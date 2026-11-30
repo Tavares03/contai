@@ -47,6 +47,24 @@ Com roupa, cada quadro, o braço é afastado o mínimo para a manga passar por f
 - mãos que seguram objeto da pose (controle, notebook, coração) ficam onde estão;
 - sem roupa nada muda: os braços ficam exatamente onde a pose manda.
 
+### Bolsas, alças e colares
+
+Depois de testar, ficou claro que bolsas e alças tinham o mesmo tipo de problema:
+
+- a tote ficava flutuando na frente do corpo, virada para a frente, sem ninguém segurar;
+- a alça da shoulder bag passava por cima da "cabeça" e a bolsa ficava na frente;
+- colares e alças eram desenhados só na frente e ligados às costas por um atalho reto, que entrava na blusa nos lados e flutuava atrás da cabeça.
+
+O que mudou:
+
+- **Caminho por fora do corpo** (`bodyPath`): colares, cordões e alças agora são caminhos que seguem a frente do corpo vestido, passam por cima do ombro por fora da roupa e da borda da moeda, e deitam nas costas (por cima do capuz, quando tem). O caminho é alisado e afastado de novo, sem dobrinhas. A superfície usada considera roupa, gomos da puffer, lapelas dos casacos abertos e o capuz.
+- **Tote**: vai na mão pelas alças, de lado, como a maleta. Usa a mão livre (a esquerda, se a direita estiver com um objeto). Sem mão livre (mãos na cintura, por exemplo) ela fica em pé no chão, do lado do pé. Os gestos (acenar e outros) usam a mão que não está segurando nada.
+- **Bolsa transversal**: pendurada de lado no quadril, com a face larga para fora; a alça cruza o peito até o ombro e volta pelas costas.
+- **Shoulder bag**: bolsa baguete pendurada de lado, embaixo do braço, com a alça curta por cima do ombro.
+- **Braço e bolsa**: as bolsas penduradas avisam onde estão, e o braço passa por fora delas (abre um pouco mais quando a roupa é grossa).
+- **Mochila**: alças deitadas nas costas, por cima do ombro e descendo pela frente.
+- Mala de viagem e maleta continuam como estavam.
+
 ## Testes
 
 `src/app/ui/mascot/pipo3d/engine.spec.ts` monta o Pipo sem GPU e confere com raios:
@@ -57,6 +75,9 @@ Com roupa, cada quadro, o braço é afastado o mínimo para a manga passar por f
 - o meio da manga é visto antes da roupa nas poses com o braço na frente do corpo;
 - sem roupa os braços não mudam;
 - o pulo do pulso entre quadros com roupa fica no nível da animação sem roupa;
-- relógio e pulseira descem para o pulso com manga comprida.
+- relógio e pulseira descem para o pulso com manga comprida;
+- toda alça e corrente fica por fora da roupa e da moeda (raios de fora para dentro em 10 itens × 5 combinações de roupa);
+- bolsas penduradas ficam de lado e encostadas por fora do corpo; o braço passa por fora delas;
+- a tote vai na mão, de lado, convive com um objeto na outra mão e vai para o chão sem mão livre.
 
-Contra o motor antigo, 7 dos 8 testes falham.
+Contra o motor antigo, 7 dos 8 testes da primeira rodada falham; contra o da primeira rodada, 4 dos 5 de bolsas e alças falham.
