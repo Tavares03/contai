@@ -1,10 +1,10 @@
-// Gera os ícones do app (public/icons e public/favicon.png) a partir do desenho do mascote.
+// Gera os ícones do app (public/icons e public/favicon.png): o Pipo espiando, com moedinhas, no fundo da marca.
 // Uso: npm run icons   (precisa do Google Chrome instalado; no macOS usa também o `sips`)
 //
-// O desenho vem de src/app/ui/mascot/mascot-art.ts: trocou o mascote, roda de novo.
+// O modelo vem de src/app/ui/mascot/pipo3d/engine.ts: mudou o mascote, roda de novo.
 
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,54 +15,68 @@ const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/M
 const work = mkdtempSync(join(tmpdir(), 'contai-icones-'));
 
 try {
-  // Compila o desenho (TypeScript) para poder importar aqui.
-  const art = join(work, 'art.mjs');
+  // Empacota o motor 3D (TypeScript + three.js) para rodar numa página solta.
+  const engine = join(work, 'engine.js');
   await build({
-    entryPoints: [join(root, 'src/app/ui/mascot/mascot-art.ts')],
+    entryPoints: [join(root, 'src/app/ui/mascot/pipo3d/engine.ts')],
     bundle: true,
-    format: 'esm',
-    platform: 'node',
-    outfile: art,
+    format: 'iife',
+    globalName: 'PipoEngine',
+    platform: 'browser',
+    outfile: engine,
     logLevel: 'warning',
   });
-  const { mascotSvg, DEFAULT_LOOK } = await import(pathToFileURL(art).href);
 
-  const BG = '#F7E08A';
-  const spark = (x, y, s, fill) =>
-    `<path transform="translate(${x} ${y}) scale(${s})" d="M0 -10 C1.2 -3 3 -1.2 10 0 C3 1.2 1.2 3 0 10 C-1.2 3 -3 1.2 -10 0 C-3 -1.2 -1.2 -3 0 -10 Z" fill="${fill}"/>`;
-  const coin = (x, y, size) =>
-    mascotSvg('feliz', DEFAULT_LOOK, { still: true, crop: 'head', label: 'Contaí' }).replace(
-      '<svg ',
-      `<svg x="${x}" y="${y}" width="${size}" height="${size}" `,
-    );
+  /**
+   * Ícone da marca: o Pipo espiando da borda de baixo, surpreso, com as mãozinhas para cima,
+   * e uma chuvinha de moedinhas que somem perto da cabeça dele. Fundo marrom-escuro da marca
+   * com brilho manteiga. 'any': quadrado arredondado; 'full': fundo inteiro (área segura do Android).
+   */
+  const page = (kind) => `<!doctype html><html><head><meta charset="utf-8"></head>
+<body style="margin:0;background:transparent"><canvas id="out" width="512" height="512"></canvas>
+<script>${readFileSync(engine, 'utf8')}</script>
+<script>
+  const E = PipoEngine, T = E.THREE, full = ${kind === 'full'};
+  const r = new T.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  r.setPixelRatio(1); r.setSize(1024, 1024, false);
+  const { scene, blob, floor } = E.buildScene(r); blob.visible = false; floor.visible = false;
+  const cam = new T.PerspectiveCamera(30, 1, 0.1, 100);
+  const pipo = new E.Pipo({ faceSize: 1024 }); pipo.reduced = true; scene.add(pipo.root);
+  pipo.setMetal(E.metalSpec('ouro')); pipo.setEmotion('surpreso'); pipo.setPose('surprised'); pipo.snap();
+  cam.position.set(0, 1.6, 5.6); cam.lookAt(0, 1.5, 0); cam.updateProjectionMatrix();
+  r.render(scene, cam);
+  const x = document.getElementById('out').getContext('2d');
+  x.beginPath(); full ? x.rect(0, 0, 512, 512) : x.roundRect(0, 0, 512, 512, 112); x.clip();
+  const g = x.createRadialGradient(256, 200, 10, 256, 256, 380); g.addColorStop(0, '#4A3620'); g.addColorStop(1, '#1F160D'); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+  const gl = x.createRadialGradient(256, 330, 10, 256, 330, 260); gl.addColorStop(0, 'rgba(249,220,139,.34)'); gl.addColorStop(1, 'rgba(249,220,139,0)'); x.fillStyle = gl; x.fillRect(0, 0, 512, 512);
+  const coin = (cx, cy, rr, t) => { x.save(); x.translate(cx, cy); x.rotate(t);
+    x.fillStyle = '#C9952F'; x.beginPath(); x.arc(0, rr * 0.12, rr, 0, 7); x.fill(); x.fillStyle = '#F4C65B'; x.beginPath(); x.arc(0, 0, rr, 0, 7); x.fill();
+    x.fillStyle = '#F9DC8B'; x.beginPath(); x.arc(0, 0, rr * 0.72, 0, 7); x.fill(); x.fillStyle = 'rgba(255,255,255,.7)'; x.beginPath(); x.arc(-rr * 0.32, -rr * 0.32, rr * 0.16, 0, 7); x.fill(); x.restore(); };
+  // no ícone de tela cheia tudo encolhe um pouco para caber na área segura (círculo do Android)
+  const k = full ? 0.84 : 1, ox = 256 * (1 - k), oy = full ? 512 * (1 - k) : 0;
+  x.save(); x.translate(ox, oy); x.scale(k, k);
+  [[96, 70, 12, -0.3], [182, 120, 9, 0.4], [300, 58, 11, 0.2], [392, 110, 13, -0.5], [446, 46, 8, 0.1], [140, 190, 8, 0.6], [350, 186, 9, -0.2], [252, 150, 7, 0.3], [62, 150, 7, -0.1], [462, 168, 7, 0.5]]
+    .forEach(([cx, cy, rr, t]) => { x.globalAlpha = Math.max(0, Math.min(1, 1 - (cy - 30) / 205)) * 0.95; coin(cx, cy, rr, t); });
+  x.globalAlpha = 1;
+  x.drawImage(r.domElement, -96, 120, 704, 704);
+  x.restore();
+  document.title = 'pronto';
+</script></body></html>`;
 
-  /** 'any': quadrado arredondado com brilhos; 'full': fundo inteiro e moeda menor (área segura do Android). */
-  const icon = (kind) => {
-    const full = kind === 'full';
-    const bg = full
-      ? `<rect width="100" height="100" fill="${BG}"/>`
-      : `<rect width="100" height="100" rx="22" fill="${BG}"/>`;
-    const sparks = full
-      ? spark(22, 24, 0.5, '#FFF8DA') + spark(80, 76, 0.42, '#E8B83A')
-      : spark(14, 16, 0.62, '#FFF8DA') +
-        spark(87, 14, 0.5, '#E8B83A') +
-        spark(88, 86, 0.55, '#FFF8DA') +
-        spark(12, 84, 0.4, '#E8B83A');
-    const art = full ? coin(17, 17, 66) : coin(7, 9, 86);
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="512" height="512">${bg}${sparks}${art}</svg>`;
-  };
-
-  const shot = (svg, out) => {
-    const html = join(work, 'icon.html');
-    writeFileSync(html, `<html><body style="margin:0;background:transparent">${svg}</body></html>`);
+  const shot = (kind, out) => {
+    const html = join(work, `${kind}.html`);
+    writeFileSync(html, page(kind));
     execFileSync(
       chrome,
       [
         '--headless=new',
-        '--disable-gpu',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
         '--hide-scrollbars',
         '--default-background-color=00000000',
+        `--user-data-dir=${join(work, 'perfil')}`,
         '--window-size=512,512',
+        '--virtual-time-budget=8000',
         `--screenshot=${out}`,
         pathToFileURL(html).href,
       ],
@@ -71,8 +85,8 @@ try {
   };
 
   const masters = { any: join(work, 'any.png'), full: join(work, 'full.png') };
-  shot(icon('any'), masters.any);
-  shot(icon('full'), masters.full);
+  shot('any', masters.any);
+  shot('full', masters.full);
 
   const targets = [
     ...[72, 96, 128, 144, 152, 192, 384, 512].map((n) => [
