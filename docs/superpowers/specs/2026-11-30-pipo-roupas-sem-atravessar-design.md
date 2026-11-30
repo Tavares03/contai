@@ -60,9 +60,10 @@ O que mudou:
 - **Caminho por fora do corpo** (`bodyPath`): colares, cordões e alças agora são caminhos que seguem a frente do corpo vestido, passam por cima do ombro por fora da roupa e da borda da moeda, e deitam nas costas (por cima do capuz, quando tem). O caminho é alisado e afastado de novo, sem dobrinhas. A superfície usada considera roupa, gomos da puffer, lapelas dos casacos abertos e o capuz.
 - **Tote**: vai na mão pelas alças, de lado, como a maleta. Usa a mão livre (a esquerda, se a direita estiver com um objeto). Sem mão livre (mãos na cintura, por exemplo) ela fica em pé no chão, do lado do pé. Os gestos (acenar e outros) usam a mão que não está segurando nada.
 - **Bolsa transversal**: pendurada de lado no quadril, com a face larga para fora; a alça cruza o peito até o ombro e volta pelas costas.
-- **Shoulder bag**: bolsa baguete pendurada de lado, embaixo do braço, com a alça curta por cima do ombro.
+- **Shoulder bag**: bolsa baguete pendurada de lado, mais baixa. A alça sobe pela lateral e passa por cima do começo do braço; o braço sai entre as duas pernas da alça.
 - **Braço e bolsa**: as bolsas penduradas avisam onde estão, e o braço passa por fora delas (abre um pouco mais quando a roupa é grossa).
 - **Mochila**: alças deitadas nas costas, por cima do ombro e descendo pela frente.
+- **Altura dos colares**: na frente ficam logo abaixo da gola (não lá embaixo, perto do fim da moeda); o estetoscópio também subiu. Nas costas a volta é quase reta, com uma caidinha pequena.
 - Mala de viagem e maleta continuam como estavam.
 
 ## Testes
@@ -78,6 +79,8 @@ O que mudou:
 - relógio e pulseira descem para o pulso com manga comprida;
 - toda alça e corrente fica por fora da roupa e da moeda (raios de fora para dentro em 10 itens × 5 combinações de roupa);
 - bolsas penduradas ficam de lado e encostadas por fora do corpo; o braço passa por fora delas;
-- a tote vai na mão, de lado, convive com um objeto na outra mão e vai para o chão sem mão livre.
+- a tote vai na mão, de lado, convive com um objeto na outra mão e vai para o chão sem mão livre;
+- a frente dos colares e do estetoscópio não desce demais;
+- a alça da shoulder bag fica por fora da lateral do corpo, por cima do começo do braço.
 
 Contra o motor antigo, 7 dos 8 testes da primeira rodada falham; contra o da primeira rodada, 4 dos 5 de bolsas e alças falham.

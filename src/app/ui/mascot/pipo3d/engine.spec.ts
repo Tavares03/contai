@@ -308,6 +308,42 @@ describe('alças, colares e bolsas', () => {
     expect(fb.min.y).toBeLessThan(0.05);
   });
 
+  it('a frente dos colares fica perto da gola, não lá embaixo', () => {
+    const lowest: Record<string, number> = { 'corrente-ouro': -0.6, 'corrente-prata': -0.6, perolas: -0.6, 'colar-havaiano': -0.66, pingente: -0.78, estetoscopio: -0.85 };
+    for (const [id, min] of Object.entries(lowest))
+      for (const outfit of [{}, { top: 'moletom' }, { outer: 'puffer' }] as Look[]) {
+        const p = make({ ...outfit, neck: id });
+        const box = new THREE.Box3().setFromObject(p.mounted.neck.objs[0]).applyMatrix4(p.body.matrixWorld.clone().invert());
+        expect(box.min.y, `${id} ${JSON.stringify(outfit)}`).toBeGreaterThan(min);
+      }
+  });
+
+  it('a alça da shoulder bag passa por cima do começo do braço, com o braço entre as pernas da alça', () => {
+    for (const outfit of [{}, { top: 'moletom' }, { top: 'hoodie', outer: 'puffer' }] as Look[]) {
+      const p = make({ ...outfit, bag: 'shoulder' }), inv = p.body.matrixWorld.clone().invert();
+      const strap = p.mounted.bag.objs[0].children.find((o: any) => o.isMesh);
+      const pos = strap.geometry.attributes.position, v = new THREE.Vector3();
+      let top = -9, front = -9, back = 9;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(strap.matrixWorld).applyMatrix4(inv);
+        top = Math.max(top, v.y);
+        if (v.y > -0.25 && v.y < -0.12) { front = Math.max(front, v.z); back = Math.min(back, v.z); }
+      }
+      const A = p.arms.L, root = A.S.clone().lerp(A.W, 0.2).applyMatrix4(inv);
+      // perto do ombro a alça fica por fora da lateral do corpo (em cima do braço), não deitada na frente dele
+      const from = bodyPt(p, -3, -0.05, 0), to = bodyPt(p, 0, -0.05, 0);
+      const side = new THREE.Raycaster(from, to.clone().sub(from).normalize()).intersectObject(p.root, true).find((x: any) => visible(x.object) && !isArm(p, x.object) && (() => { for (let o = x.object; o; o = o.parent) if (o.userData?.item === 'shoulder') return false; return true; })());
+      const edgeX = side!.point.clone().applyMatrix4(inv).x;
+      let inward = 0;
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(strap.matrixWorld).applyMatrix4(inv); if (v.y > -0.2) inward = Math.max(inward, v.x - edgeX); }
+      expect(inward, `${JSON.stringify(outfit)} alça por fora da lateral`).toBeLessThan(0.03);
+      expect(top, `${JSON.stringify(outfit)} alça acima do ombro`).toBeGreaterThan(K.shoulder[1] + 0.1);
+      expect(top, `${JSON.stringify(outfit)} alça não sobe para a cabeça`).toBeLessThan(0.15);
+      expect(root.z, `${JSON.stringify(outfit)} braço entre as pernas da alça`).toBeLessThan(front - 0.06);
+      expect(root.z).toBeGreaterThan(back + 0.06);
+    }
+  });
+
   it('acenar com a tote na mão usa a outra mão', () => {
     const p = make({ bag: 'tote' });
     p.play('wave');

@@ -1438,8 +1438,8 @@ item('cachecol-natal', { name: 'Cachecol listrado', slot: 'scarf', rarity: 'even
 /* ---------- colares e broches ---------- */
 /* Colares: dão a volta inteira no corpo vestido. Na frente seguem a gola, passam por cima dos
    ombros (acima do braço e por fora da roupa) e nas costas ficam acima da gola de trás e do capuz. */
-const NECK_FRONT = [[-0.86, -0.3], [-0.66, -0.5], [-0.34, -0.62], [0, -0.66], [0.34, -0.62], [0.66, -0.5], [0.86, -0.3]];
-const NECK_BACK = [[0.8, 0.06], [0.5, -0.12], [0, -0.2], [-0.5, -0.12], [-0.8, 0.06]];
+const NECK_FRONT = [[-0.86, -0.22], [-0.66, -0.39], [-0.34, -0.49], [0, -0.52], [0.34, -0.49], [0.66, -0.39], [0.86, -0.22]];
+const NECK_BACK = [[0.8, 0.08], [0.5, -0.03], [0, -0.09], [-0.5, -0.03], [-0.8, 0.08]];
 const SHOULDER = [0.95, 0.16];
 const overL = { over: [-SHOULDER[0], SHOULDER[1]] }, overR = { over: SHOULDER };
 const onBack = (pts, dy = 0) => pts.map(([x, y]) => [x, y + dy, -1]);
@@ -1478,7 +1478,7 @@ item('perolas', { name: 'Colar de pérolas', slot: 'neck', rarity: 'raro', thumb
   build: (c, ctx) => ({ body: grp('Pearls', mesh(beadsGeo(neckLoop(ctx, 0.03).pts, 0.028, 0.058), pearlM())) }) });
 item('estetoscopio', { name: 'Estetoscópio', slot: 'neck', rarity: 'raro', coll: ['enfermagem'], thumb: 'worn',
   build: (c, ctx) => { const tube = lacquer('#3E4A57', 0.5), met = metal(COL.metalSilver, 0.3);
-    const L = bodyPath([[-0.42, -0.86, 1], [-0.46, -0.7, 1], [-0.62, -0.5, 1], [-0.86, -0.28, 1], overL, ...neckBack(ctx, 0.02).reverse(), overR, [0.86, -0.28, 1], [0.63, -0.48, 1], [0.52, -0.6, 1]], 0.032, ctx, { n: 180 });
+    const L = bodyPath([[-0.44, -0.66, 1], [-0.5, -0.53, 1], [-0.66, -0.37, 1], [-0.86, -0.2, 1], overL, ...neckBack(ctx, 0.02).reverse(), overR, [0.86, -0.2, 1], [0.67, -0.34, 1], [0.56, -0.45, 1]], 0.032, ctx, { n: 180 });
     const a = L.pts[0], b = L.pts[L.pts.length - 1];
     return { body: grp('Stethoscope', mesh(sweep(L.pts, 0.022, { segs: 200, radial: 10 }), tube),
       mesh(G.cyl(0.07, 0.07, 0.035, 28), met, [a.x, a.y - 0.06, a.z + 0.01], [Math.PI / 2, 0, 0]), mesh(G.torus(0.07, 0.012, 8, 28), lacquer('#3E4A57'), [a.x, a.y - 0.06, a.z + 0.03]),
@@ -1605,12 +1605,15 @@ item('transversal', { name: 'Bolsa transversal', slot: 'bag', rarity: 'comum', c
   } });
 item('shoulder', { name: 'Shoulder bag', slot: 'bag', rarity: 'incomum', colors: ['black', 'wine', 'cream', 'rose'], coll: ['streetwear'], thumb: 'worn',
   build: (c, ctx) => {
-    // bolsa baguete, de lado embaixo do braço, com a alça curta por cima do ombro
-    const m = lacquer(hexOf(c), 0.55), yC = -0.5, bx = -(sideX(yC + 0.08, ctx) + 0.066), zc = 0, hz = 0.2;
-    const bag = grp('Bag', mesh(G.capsule(0.1, 0.2, 18), m, [bx, yC, zc], [Math.PI / 2, 0, 0], [0.6, 1, 1]), mesh(G.rbox(0.02, 0.05, 0.04, 0.008), metal(COL.metalGold), [bx - 0.06, yC + 0.03, zc]));
-    const L = bodyPath([{ p: [bx, yC + 0.085, zc + hz - 0.03], n: [-1, 0, 0] }, { over: [-0.97, 0.07] }, { p: [bx, yC + 0.085, zc - hz + 0.03], n: [-1, 0, 0] }], 0.022, ctx, { n: 120 });
-    return { body: grp('Shoulder', mesh(sweep(L.pts, 0.02, { segs: 150, radial: 8, sx: 1.5, sy: 0.5, refAt: L.refAt }), m), bag),
-      obstacle: { x: [bx - 0.066, bx + 0.066], y: [yC - 0.1, yC + 0.1], z: [zc - hz, zc + hz] } };
+    // bolsa baguete pendurada de lado, mais baixa. A alça sobe pela lateral e passa por cima do
+    // começo do braço: o braço sai entre as duas pernas da alça (a da frente e a de trás).
+    const m = lacquer(hexOf(c), 0.55), yC = -0.62, yT = yC + 0.1, bx = -(sideX(yT, ctx) + 0.066), zf = 0.25, zb = -0.17, zc = (zf + zb) / 2;
+    const bag = grp('Bag', mesh(G.capsule(0.1, zf - zb - 0.2, 18), m, [bx, yC, zc], [Math.PI / 2, 0, 0], [0.6, 1, 1]), mesh(G.rbox(0.02, 0.05, 0.04, 0.008), metal(COL.metalGold), [bx - 0.06, yC + 0.03, zc]));
+    const xs = -(sideX(-0.04, ctx) + 0.03), arch = [];
+    for (let i = 0; i <= 8; i++) { const f = (i / 8) * Math.PI, sn = Math.sin(f), cs = Math.cos(f); arch.push({ p: [xs - 0.02 * sn, -0.11 + 0.16 * sn, zc + (zf - zc) * cs], n: [-0.45, sn, cs * 0.9] }); }
+    const L = bodyPath([{ p: [bx, yT - 0.015, zf - 0.04], n: [-1, 0, 0] }, ...arch, { p: [bx, yT - 0.015, zb + 0.04], n: [-1, 0, 0] }], 0.022, ctx, { n: 140 });
+    return { body: grp('Shoulder', mesh(sweep(L.pts, 0.02, { segs: 160, radial: 8, sx: 1.5, sy: 0.5, refAt: L.refAt }), m), bag),
+      obstacle: { x: [bx - 0.066, bx + 0.066], y: [yC - 0.1, yC + 0.1], z: [zb, zf] } };
   } });
 item('pochete', { name: 'Pochete', slot: 'bag', rarity: 'incomum', colors: ['black', 'olive', 'rose', 'blue'], thumb: 'worn',
   build: (c, ctx) => { const y = -0.76, z = surfaceZ(0, y, ctx), w = Math.sqrt(1 - y * y) + 0.06 + (ctx.top ? 0.07 : 0) + (ctx.outer ? 0.1 : 0);
