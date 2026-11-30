@@ -41,9 +41,22 @@ import { ToastService } from '../toast.service';
 import { wordsFor } from '../words';
 import { AuthService } from './auth.service';
 import type { BackupFile } from './backup';
-import { BRAND_COLORS, businessCategories, defaultGoalsFor, DEFAULT_CATEGORIES, DEFAULT_GOALS } from './defaults';
+import {
+  BRAND_COLORS,
+  businessCategories,
+  defaultGoalsFor,
+  DEFAULT_CATEGORIES,
+  DEFAULT_GOALS,
+} from './defaults';
 import { LocalStore } from './local-store';
-import { COLLECTIONS, hashId, newId, type CollectionName, type Store, type StoreEntry } from './store';
+import {
+  COLLECTIONS,
+  hashId,
+  newId,
+  type CollectionName,
+  type Store,
+  type StoreEntry,
+} from './store';
 
 export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'cardId'> & {
   id?: string;
@@ -52,7 +65,9 @@ export type ExpenseInput = Omit<Expense, 'id' | 'createdAt' | 'cardId'> & {
 };
 export type CardInput = Omit<Card, 'id'> & { id?: string };
 export type CategoryInput = Omit<Category, 'id' | 'order'> & { id?: string; order?: number };
-export type IncomeInput = (Omit<IncomeFixa, 'id'> | Omit<IncomeAvulsa, 'id'> | Omit<IncomeVenda, 'id'>) & { id?: string };
+export type IncomeInput = (
+  Omit<IncomeFixa, 'id'> | Omit<IncomeAvulsa, 'id'> | Omit<IncomeVenda, 'id'>
+) & { id?: string };
 export type RecurringInput = Omit<RecurringExpense, 'id' | 'createdAt' | 'lastMonth'> & {
   id?: string;
   lastMonth?: Month | null;
@@ -114,6 +129,13 @@ function withBrand<T extends Branded & Spaced>(item: T, brandId: string | null |
   return out;
 }
 
+/** Roupa de trabalho do Pipo nos espaços de negócio. */
+const WORK_LOOK: MascotLook['items'] = {
+  outer: { id: 'blazer', color: 'navy' },
+  eyes: { id: 'sol-retangular' },
+  hand: { id: 'maleta' },
+};
+
 @Injectable({ providedIn: 'root' })
 export class FinanceStateService {
   private auth = inject(AuthService);
@@ -138,7 +160,9 @@ export class FinanceStateService {
     const list = this.storedBusinesses();
     const legacy = this.legacyBusiness();
     const withLegacy =
-      legacy.enabled && !list.some((b) => b.id === FIRST_BUSINESS_ID) ? [...list, this.legacyAsBusiness(legacy)] : list;
+      legacy.enabled && !list.some((b) => b.id === FIRST_BUSINESS_ID)
+        ? [...list, this.legacyAsBusiness(legacy)]
+        : list;
     return withLegacy.slice().sort((a, b) => a.order - b.order || a.createdAt - b.createdAt);
   });
   readonly businesses = computed(() => this.allBusinesses().filter((b) => !b.archived));
@@ -151,20 +175,28 @@ export class FinanceStateService {
     return s !== PESSOAL && this.businesses().some((b) => b.id === s) ? s : PESSOAL;
   });
   readonly isBusiness = computed(() => this.space() !== PESSOAL);
-  readonly currentBusiness = computed(() => this.businesses().find((b) => b.id === this.space()) ?? null);
+  readonly currentBusiness = computed(
+    () => this.businesses().find((b) => b.id === this.space()) ?? null,
+  );
   readonly words = computed(() => wordsFor(this.space()));
 
   // ---------- Marcas ----------
-  readonly brands = computed<Brand[]>(() => (this.currentBusiness()?.brands ?? []).filter((b) => !b.archived));
+  readonly brands = computed<Brand[]>(() =>
+    (this.currentBusiness()?.brands ?? []).filter((b) => !b.archived),
+  );
   private readonly savedBrands = signal<Record<string, BrandFilter>>(readSavedBrands());
   /** Filtro de marca do negócio ativo: 'todas', 'geral' ou o id de uma marca. */
   readonly brandFilter = computed<BrandFilter>(() => {
     const biz = this.currentBusiness();
     if (!biz || !this.brands().length) return ALL_BRANDS;
     const v = this.savedBrands()[biz.id] ?? ALL_BRANDS;
-    return v === ALL_BRANDS || v === GENERAL || this.brands().some((b) => b.id === v) ? v : ALL_BRANDS;
+    return v === ALL_BRANDS || v === GENERAL || this.brands().some((b) => b.id === v)
+      ? v
+      : ALL_BRANDS;
   });
-  readonly activeBrand = computed(() => this.brands().find((b) => b.id === this.brandFilter()) ?? null);
+  readonly activeBrand = computed(
+    () => this.brands().find((b) => b.id === this.brandFilter()) ?? null,
+  );
 
   private readonly inSpace = <T extends Spaced>(list: T[]): T[] => {
     const s = this.space();
@@ -179,32 +211,39 @@ export class FinanceStateService {
   /** Lançamentos do espaço, com o filtro de marca aplicado. */
   readonly expenses = computed(() => {
     const f = this.brandFilter();
-    return f === ALL_BRANDS ? this.spaceExpenses() : this.spaceExpenses().filter((e) => inBrand(e, f));
+    return f === ALL_BRANDS
+      ? this.spaceExpenses()
+      : this.spaceExpenses().filter((e) => inBrand(e, f));
   });
   readonly incomes = computed(() => {
     const f = this.brandFilter();
-    return f === ALL_BRANDS ? this.spaceIncomes() : this.spaceIncomes().filter((i) => inBrand(i, f));
+    return f === ALL_BRANDS
+      ? this.spaceIncomes()
+      : this.spaceIncomes().filter((i) => inBrand(i, f));
   });
   readonly recurring = computed(() => this.inSpace(this.allRecurring()));
   readonly rules = computed(() => this.inSpace(this.allRules()));
-  readonly goals = computed(() => this.allGoals().get(goalsIdFor(this.space())) ?? defaultGoalsFor(this.space()));
+  readonly goals = computed(
+    () => this.allGoals().get(goalsIdFor(this.space())) ?? defaultGoalsFor(this.space()),
+  );
 
-  /** Visual do mascote na tela: nos negócios ele usa gravata e maleta se esses espaços estiverem vazios. */
+  /**
+   * Visual do mascote na tela. No Pessoal é o que a pessoa montou; em qualquer negócio o Pipo
+   * usa sempre a roupa de trabalho (blazer com gravata, óculos escuros e maleta). A cor da moeda
+   * continua a da pessoa.
+   */
   readonly displayLook = computed<MascotLook>(() => {
     const look = this.look();
-    if (!this.isBusiness()) return look;
-    return {
-      ...look,
-      neck: look.neck === 'nenhum' ? 'gravata' : look.neck,
-      extra: look.extra === 'nenhum' ? 'maleta' : look.extra,
-    };
+    return this.isBusiness() ? { ...look, items: { ...WORK_LOOK } } : look;
   });
 
   /** Vendas do dia (com o filtro de marca). */
   readonly sales = computed(() =>
     this.incomes()
       .filter((i): i is IncomeVenda => i.kind === 'venda')
-      .sort((a, b) => (a.date === b.date ? (b.createdAt ?? 0) - (a.createdAt ?? 0) : a.date < b.date ? 1 : -1)),
+      .sort((a, b) =>
+        a.date === b.date ? (b.createdAt ?? 0) - (a.createdAt ?? 0) : a.date < b.date ? 1 : -1,
+      ),
   );
 
   /** Retiradas (pró-labore) de todos os negócios ativos. */
@@ -246,7 +285,10 @@ export class FinanceStateService {
     () =>
       Math.max(
         this.spaceExpenses().reduce((m, e) => Math.max(m, e.createdAt || 0), 0),
-        this.spaceIncomes().reduce((m, s) => Math.max(m, s.kind === 'venda' ? s.createdAt || 0 : 0), 0),
+        this.spaceIncomes().reduce(
+          (m, s) => Math.max(m, s.kind === 'venda' ? s.createdAt || 0 : 0),
+          0,
+        ),
       ) || null,
   );
 
@@ -273,7 +315,9 @@ export class FinanceStateService {
   }
 
   /** Dados do espaço ativo (com o filtro de marca), prontos para as contas do mês. */
-  readonly data = computed<FinanceData>(() => this.dataOf(this.space(), this.expenses(), this.incomes()));
+  readonly data = computed<FinanceData>(() =>
+    this.dataOf(this.space(), this.expenses(), this.incomes()),
+  );
   /** Dados do negócio ativo inteiro (todas as marcas), para dividir os custos gerais. */
   readonly businessData = computed<FinanceData>(() =>
     this.dataOf(this.space(), this.spaceExpenses(), this.spaceIncomes()),
@@ -282,7 +326,9 @@ export class FinanceStateService {
   readonly calcParcels = computed(() => allParcels(this.data()));
   /** Parcelas dos lançamentos do espaço com o filtro de marca (listas). */
   readonly parcels = computed(() =>
-    this.isBusiness() ? allParcels({ ...this.data(), expenses: this.expenses() }) : this.calcParcels(),
+    this.isBusiness()
+      ? allParcels({ ...this.data(), expenses: this.expenses() })
+      : this.calcParcels(),
   );
   /** Parcelas de tudo do espaço, para as faturas e o limite dos cartões (a fatura não é por marca). */
   readonly cardParcels = computed(() =>
@@ -339,9 +385,12 @@ export class FinanceStateService {
       if (!this.ready()) return;
       const legacy = this.legacyBusiness();
       const stored = this.storedBusinesses();
-      if (!legacy.enabled || stored.some((b) => b.id === FIRST_BUSINESS_ID) || this.migratingLegacy) return;
+      if (!legacy.enabled || stored.some((b) => b.id === FIRST_BUSINESS_ID) || this.migratingLegacy)
+        return;
       this.migratingLegacy = true;
-      untracked(() => this.write(this.requireStore().put('businesses', this.legacyAsBusiness(legacy))));
+      untracked(() =>
+        this.write(this.requireStore().put('businesses', this.legacyAsBusiness(legacy))),
+      );
     });
   }
 
@@ -423,24 +472,34 @@ export class FinanceStateService {
         else if (fromServer && !this.seeded) {
           // Só semeia quando o servidor confirma que está vazio (celular novo não duplica).
           this.seeded = true;
-          this.write(this.requireStore().putMany(DEFAULT_CATEGORIES.map((item) => ({ c: 'categories', item }))));
+          this.write(
+            this.requireStore().putMany(
+              DEFAULT_CATEGORIES.map((item) => ({ c: 'categories', item })),
+            ),
+          );
         }
         // Celular novo: o cache vem vazio antes do servidor; espera.
         if (cats.length > 0 || fromServer) this.markLoaded(c);
         return;
       }
       case 'cards':
-        this.allCards.set((items as Card[]).slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+        this.allCards.set(
+          (items as Card[]).slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+        );
         break;
       case 'expenses':
         this.allExpenses.set(
           (items as Expense[])
             .slice()
-            .sort((a, b) => (a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1)),
+            .sort((a, b) =>
+              a.date === b.date ? b.createdAt - a.createdAt : a.date < b.date ? 1 : -1,
+            ),
         );
         break;
       case 'incomes':
-        this.allIncomes.set((items as Income[]).slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+        this.allIncomes.set(
+          (items as Income[]).slice().sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+        );
         break;
       case 'recurring':
         this.allRecurring.set(
@@ -451,11 +510,16 @@ export class FinanceStateService {
         if (fromServer) this.recurringConfirmed.set(true);
         break;
       case 'rules':
-        this.allRules.set((items as CategoryRule[]).slice().sort((a, b) => a.key.localeCompare(b.key, 'pt-BR')));
+        this.allRules.set(
+          (items as CategoryRule[]).slice().sort((a, b) => a.key.localeCompare(b.key, 'pt-BR')),
+        );
         break;
       case 'businesses':
         this.storedBusinesses.set(
-          (items as Business[]).map((b) => ({ ...b, brands: Array.isArray(b.brands) ? b.brands : [] })),
+          (items as Business[]).map((b) => ({
+            ...b,
+            brands: Array.isArray(b.brands) ? b.brands : [],
+          })),
         );
         break;
       case 'settings': {
@@ -469,7 +533,9 @@ export class FinanceStateService {
         this.allGoals.set(goals);
         this.look.set(normalizeLook(list.find((i) => i.id === 'mascot')));
         const b = list.find((i) => i.id === 'business') as unknown as BusinessSettings | undefined;
-        this.legacyBusiness.set(b ? { ...DEFAULT_BUSINESS, ...b, id: 'business' } : DEFAULT_BUSINESS);
+        this.legacyBusiness.set(
+          b ? { ...DEFAULT_BUSINESS, ...b, id: 'business' } : DEFAULT_BUSINESS,
+        );
         break;
       }
     }
@@ -488,7 +554,11 @@ export class FinanceStateService {
 
   private fail(err: unknown) {
     console.error(err);
-    this.toast.show('Não foi possível salvar. Verifique sua conexão e tente de novo.', 'erro', 5000);
+    this.toast.show(
+      'Não foi possível salvar. Verifique sua conexão e tente de novo.',
+      'erro',
+      5000,
+    );
   }
 
   // ---------- Espaços ----------
@@ -508,7 +578,13 @@ export class FinanceStateService {
     const d = this.dataOf(space, expenses, incomes);
     if (space === PESSOAL) {
       const s = monthSummary(d, month, allParcels(d));
-      return { space, revenue: s.income, cashOut: s.cashOut.total, result: s.balance, margin: null };
+      return {
+        space,
+        revenue: s.income,
+        cashOut: s.cashOut.total,
+        result: s.balance,
+        margin: null,
+      };
     }
     const b = businessMonth(d, month, allParcels(d), []);
     return { space, revenue: b.revenue, cashOut: b.costs, result: b.profit, margin: b.margin };
@@ -535,13 +611,19 @@ export class FinanceStateService {
     this.write(
       this.requireStore().putMany([
         { c: 'businesses', item: business },
-        ...businessCategories(id, input.template).map((item) => ({ c: 'categories' as const, item })),
+        ...businessCategories(id, input.template).map((item) => ({
+          c: 'categories' as const,
+          item,
+        })),
       ]),
     );
     return id;
   }
 
-  updateBusiness(id: string, patch: Partial<Pick<Business, 'name' | 'icon' | 'color' | 'archived' | 'order' | 'brands'>>) {
+  updateBusiness(
+    id: string,
+    patch: Partial<Pick<Business, 'name' | 'icon' | 'color' | 'archived' | 'order' | 'brands'>>,
+  ) {
     const b = this.allBusinesses().find((x) => x.id === id);
     if (!b) return;
     const next: Business = { ...b, ...patch, name: (patch.name ?? b.name).trim() || b.name };
@@ -565,7 +647,11 @@ export class FinanceStateService {
     if (i < 0 || j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     // Renumera todos para a ordem ficar estável mesmo com números repetidos.
-    this.write(this.requireStore().putMany(list.map((b, order) => ({ c: 'businesses' as const, item: { ...b, order } }))));
+    this.write(
+      this.requireStore().putMany(
+        list.map((b, order) => ({ c: 'businesses' as const, item: { ...b, order } })),
+      ),
+    );
   }
 
   // ---------- Marcas ----------
@@ -574,8 +660,15 @@ export class FinanceStateService {
     if (!biz) return '';
     const id = input.id ?? newId();
     const exists = biz.brands.some((b) => b.id === id);
-    const brand: Brand = { ...(biz.brands.find((b) => b.id === id) ?? {}), id, name: input.name.trim(), color: input.color };
-    const brands = exists ? biz.brands.map((b) => (b.id === id ? brand : b)) : [...biz.brands, brand];
+    const brand: Brand = {
+      ...(biz.brands.find((b) => b.id === id) ?? {}),
+      id,
+      name: input.name.trim(),
+      color: input.color,
+    };
+    const brands = exists
+      ? biz.brands.map((b) => (b.id === id ? brand : b))
+      : [...biz.brands, brand];
     this.updateBusiness(businessId, { brands });
     return id;
   }
@@ -584,7 +677,9 @@ export class FinanceStateService {
   setBrandArchived(businessId: string, brandId: string, archived: boolean) {
     const biz = this.allBusinesses().find((b) => b.id === businessId);
     if (!biz) return;
-    this.updateBusiness(businessId, { brands: biz.brands.map((b) => (b.id === brandId ? { ...b, archived } : b)) });
+    this.updateBusiness(businessId, {
+      brands: biz.brands.map((b) => (b.id === brandId ? { ...b, archived } : b)),
+    });
   }
 
   setBrandFilter(filter: BrandFilter) {
@@ -621,7 +716,8 @@ export class FinanceStateService {
       categoryId: input.categoryId,
       method: input.method,
       cardId: usesCard ? (input.cardId ?? null) : null,
-      installments: input.method === 'credito' ? clamp(Math.round(input.installments || 1), 1, 24) : 1,
+      installments:
+        input.method === 'credito' ? clamp(Math.round(input.installments || 1), 1, 24) : 1,
       createdAt: existing?.createdAt ?? input.createdAt ?? Date.now(),
     };
     if (pending) e.pending = true;
@@ -672,7 +768,10 @@ export class FinanceStateService {
   removeCard(id: string): 'arquivado' | 'apagado' {
     const card = this.allCards().find((c) => c.id === id);
     if (!card) return 'apagado';
-    if (this.allExpenses().some((e) => e.cardId === id) || this.allRecurring().some((r) => r.cardId === id)) {
+    if (
+      this.allExpenses().some((e) => e.cardId === id) ||
+      this.allRecurring().some((r) => r.cardId === id)
+    ) {
       this.write(this.requireStore().put('cards', { ...card, archived: true }));
       return 'arquivado';
     }
@@ -689,7 +788,8 @@ export class FinanceStateService {
   saveCategory(input: CategoryInput): string {
     const id = input.id ?? newId();
     const existing = this.allCategories().find((c) => c.id === id);
-    const order = input.order ?? existing?.order ?? Math.max(-1, ...this.categories().map((c) => c.order)) + 1;
+    const order =
+      input.order ?? existing?.order ?? Math.max(-1, ...this.categories().map((c) => c.order)) + 1;
     const cat: Category = withSpace(
       { ...input, id, order, name: input.name.trim(), archived: input.archived ?? false },
       this.spaceFor(existing),
@@ -740,10 +840,14 @@ export class FinanceStateService {
     const base = { ...input, id, name: input.name.trim() } as Income;
     if (base.kind === 'venda') {
       base.amount = Math.round(base.amount);
-      base.createdAt = (existing as IncomeVenda | undefined)?.createdAt ?? base.createdAt ?? Date.now();
+      base.createdAt =
+        (existing as IncomeVenda | undefined)?.createdAt ?? base.createdAt ?? Date.now();
     }
     const spaced = withSpace(base, input.space ?? this.spaceFor(existing));
-    const income = withBrand(spaced, input.brandId !== undefined ? input.brandId : existing?.brandId);
+    const income = withBrand(
+      spaced,
+      input.brandId !== undefined ? input.brandId : existing?.brandId,
+    );
     this.write(this.requireStore().put('incomes', income));
     return id;
   }
@@ -756,9 +860,10 @@ export class FinanceStateService {
   setIncomeAmountFrom(id: string, from: Month, amount: number, name?: string) {
     const inc = this.allIncomes().find((i) => i.id === id);
     if (!inc || inc.kind !== 'fixa') return;
-    const history = [...inc.history.filter((h) => h.from !== from), { from, amount: Math.round(amount) }].sort((a, b) =>
-      a.from < b.from ? -1 : 1,
-    );
+    const history = [
+      ...inc.history.filter((h) => h.from !== from),
+      { from, amount: Math.round(amount) },
+    ].sort((a, b) => (a.from < b.from ? -1 : 1));
     const startMonth = from < inc.startMonth ? from : inc.startMonth;
     const next: IncomeFixa = { ...inc, history, startMonth, name: name?.trim() || inc.name };
     this.write(this.requireStore().put('incomes', next));
@@ -805,7 +910,12 @@ export class FinanceStateService {
     const recId = newId();
     const month = monthOf(input.date);
     const day = parseInt(input.date.slice(8, 10), 10);
-    const expense = this.buildExpense({ ...input, id: recurringExpenseId(recId, month), installments: 1, recurringId: recId });
+    const expense = this.buildExpense({
+      ...input,
+      id: recurringExpenseId(recId, month),
+      installments: 1,
+      recurringId: recId,
+    });
     const spaced = withSpace<RecurringExpense>(
       {
         id: recId,
@@ -866,14 +976,26 @@ export class FinanceStateService {
    * Lembra que esse texto do extrato é dessa categoria (e, num negócio, dessa marca);
    * aplica nos pendentes iguais. Devolve quantos mudou.
    */
-  saveRule(key: string, categoryId: string, name?: string | null, existingId?: string, brandId?: string | null): number {
+  saveRule(
+    key: string,
+    categoryId: string,
+    name?: string | null,
+    existingId?: string,
+    brandId?: string | null,
+  ): number {
     const space = this.space();
     const clean = key.trim();
     if (!clean) return 0;
     const id = existingId ?? hashId(`${space}|${clean}`, 'r');
     const existing = this.allRules().find((r) => r.id === id);
     const spaced = withSpace<CategoryRule>(
-      { id, key: clean, categoryId, name: name?.trim() || null, createdAt: existing?.createdAt ?? Date.now() },
+      {
+        id,
+        key: clean,
+        categoryId,
+        name: name?.trim() || null,
+        createdAt: existing?.createdAt ?? Date.now(),
+      },
       space,
     );
     const rule = withBrand(spaced, brandId !== undefined ? brandId : existing?.brandId);
@@ -905,7 +1027,8 @@ export class FinanceStateService {
   /** Dá categoria a um gasto pendente (sem lembrar o nome). */
   resolvePending(id: string, categoryId: string, name?: string | null) {
     const e = this.allExpenses().find((x) => x.id === id);
-    if (e) this.write(this.requireStore().put('expenses', this.resolvedExpense(e, categoryId, name)));
+    if (e)
+      this.write(this.requireStore().put('expenses', this.resolvedExpense(e, categoryId, name)));
   }
 
   // ---------- Importação ----------
@@ -913,8 +1036,14 @@ export class FinanceStateService {
   importEntries(expenses: Expense[], incomes: Income[], linked: Expense[] = []) {
     const space = this.space();
     const entries: StoreEntry[] = [
-      ...expenses.map((item) => ({ c: 'expenses' as const, item: withBrand(withSpace(item, space), item.brandId) })),
-      ...incomes.map((item) => ({ c: 'incomes' as const, item: withBrand(withSpace(item, space), item.brandId) })),
+      ...expenses.map((item) => ({
+        c: 'expenses' as const,
+        item: withBrand(withSpace(item, space), item.brandId),
+      })),
+      ...incomes.map((item) => ({
+        c: 'incomes' as const,
+        item: withBrand(withSpace(item, space), item.brandId),
+      })),
       ...linked.map((item) => ({ c: 'expenses' as const, item })),
     ];
     if (entries.length) this.write(this.requireStore().putMany(entries));
@@ -966,7 +1095,9 @@ export class FinanceStateService {
       ...(d.businesses ?? []).map((item) => ({ c: 'businesses' as const, item })),
       { c: 'settings', item: { ...d.goals, id: 'goals' } },
       ...(d.spaceGoals ?? []).map((item) => ({ c: 'settings' as const, item })),
-      ...(d.businessGoals ? [{ c: 'settings' as const, item: { ...d.businessGoals, id: 'goals-negocio' } }] : []),
+      ...(d.businessGoals
+        ? [{ c: 'settings' as const, item: { ...d.businessGoals, id: 'goals-negocio' } }]
+        : []),
       ...(d.business ? [{ c: 'settings' as const, item: { ...d.business, id: 'business' } }] : []),
       ...(d.mascot ? [{ c: 'settings' as const, item: { ...d.mascot, id: 'mascot' } }] : []),
     ];

@@ -1,7 +1,7 @@
 @if (showNav()) {
   <nav class="nav" aria-label="Navegação principal">
     <a class="brand" routerLink="/" aria-label="Contaí, início">
-      <app-mascot class="brand-mascot" [mood]="mascot.mood()" [look]="state.displayLook()" [still]="true" crop="head" background="#F7E08A" />
+      <img class="brand-mascot" src="icons/icon-96x96.png" alt="" width="32" height="32" />
       <span class="brand-name">Contaí</span>
     </a>
     <app-space-switch class="nav-space" [dark]="true" />
@@ -46,7 +46,7 @@
 <main class="main" [class.with-nav]="showNav()">
   @if (loading()) {
     <div class="splash" role="status">
-      <app-mascot class="splash-mascot" mood="tranquilo" [look]="state.displayLook()" />
+      <app-mascot class="splash-mascot" emotion="feliz" [look]="state.displayLook()" [metal]="mascot.metal()" />
       <p>Carregando seus dados…</p>
       @if (state.loadError(); as err) {
         <p class="small neg">{{ err }}</p>

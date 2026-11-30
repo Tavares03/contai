@@ -1,13 +1,20 @@
-import { computed, effect, inject, Injectable } from '@angular/core';
+import { computed, effect, inject, Injectable, untracked } from '@angular/core';
 import { FinanceStateService } from './data/finance-state.service';
 import { currentMonth, todayISO } from './dates';
 import { cardUsage } from './finance/cards';
 import { goalStatus } from './finance/goals';
+import { coinTier, countActiveDays, TIER_RANK, type TierResult } from './finance/level';
 import { mascotMood, type MoodResult } from './finance/mood';
 import { allParcels, monthSummary } from './finance/summary';
 import { formatPct } from './money';
-import { MASCOT_NAME, mascotSvg } from '../ui/mascot/mascot-art';
-import type { CoinSide } from '../ui/mascot/mascot';
+import {
+  emotionFor,
+  MASCOT_NAME,
+  resolveMetal,
+  type CoinMetal,
+  type CoinSide,
+  type MascotEmotion,
+} from '../ui/mascot/pipo';
 
 /** No Negócio margens apertadas são normais: o mascote se preocupa mais tarde. */
 const BUSINESS_ALERT_PCT = 95;
@@ -54,16 +61,41 @@ export class MascotService {
       lastLoggedAt: this.state.lastLoggedAt(),
       now: Date.now(),
       pendingCount: this.state.pendingExpenses().length,
-      ...(this.state.isBusiness() ? { alertPct: BUSINESS_ALERT_PCT, happyPct: BUSINESS_HAPPY_PCT } : {}),
+      ...(this.state.isBusiness()
+        ? { alertPct: BUSINESS_ALERT_PCT, happyPct: BUSINESS_HAPPY_PCT }
+        : {}),
     });
   });
 
   readonly mood = computed(() => this.result().mood);
 
+  /** Emoção do Pipo no mês (o humor traduzido, sem culpa). */
+  readonly emotion = computed<MascotEmotion>(() => emotionFor(this.result()));
+
+  /** Nível da moeda: bronze, prata ou ouro, pelo tempo de uso e pela saúde do mês. */
+  readonly tier = computed<TierResult>(() => {
+    const times = [
+      ...this.state.spaceExpenses().map((e) => e.createdAt || 0),
+      ...this.state.spaceIncomes().map((s) => ('createdAt' in s ? s.createdAt || 0 : 0)),
+    ].filter((t) => t > 0);
+    const r = this.result();
+    return coinTier({
+      firstAt: times.length ? Math.min(...times) : null,
+      activeDays: countActiveDays(times),
+      mood: r.mood,
+      hasData: r.reason !== 'sem-dados',
+      now: Date.now(),
+    });
+  });
+
+  /** Cor da moeda na tela (nível atual ou a cor que a pessoa escolheu). */
+  readonly metal = computed<CoinMetal>(() => resolveMetal(this.state.look(), this.tier().tier));
+
   readonly message = computed(() => {
     const r = this.result();
     const { summary, goals } = this.context();
-    const cat = (id?: string) => this.state.categories().find((c) => c.id === id)?.name ?? 'Uma categoria';
+    const cat = (id?: string) =>
+      this.state.categories().find((c) => c.id === id)?.name ?? 'Uma categoria';
     const card = (id?: string) => this.state.cards().find((c) => c.id === id)?.name ?? 'O cartão';
     if (r.reason === 'pendentes') {
       return r.count === 1
@@ -142,19 +174,14 @@ export class MascotService {
   }
 
   constructor() {
-    // O ícone da aba do navegador acompanha o humor e o visual do mascote.
+    // Guarda o maior nível já alcançado: ele libera as cores da moeda.
     effect(() => {
-      if (typeof document === 'undefined') return;
-      const svg = mascotSvg(this.mood(), this.state.displayLook(), { still: true, crop: 'head', background: '#F7E08A' });
-      let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-mascot]');
-      if (!link) {
-        link = document.createElement('link');
-        link.rel = 'icon';
-        link.type = 'image/svg+xml';
-        link.dataset['mascot'] = '';
-        document.head.appendChild(link);
-      }
-      link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+      if (!this.state.ready()) return;
+      const t = this.tier().tier;
+      untracked(() => {
+        const look = this.state.look();
+        if (TIER_RANK[t] > TIER_RANK[look.best]) this.state.saveLook({ ...look, best: t });
+      });
     });
   }
 }

@@ -10,7 +10,7 @@ import { Icon, type IconName } from '../../ui/icon';
 import { BrlPipe } from '../../ui/money.pipe';
 import { PageHead } from '../../ui/page-head';
 import { Mascot } from '../../ui/mascot/mascot';
-import { MASCOT_NAME } from '../../ui/mascot/mascot-art';
+import { MASCOT_NAME } from '../../ui/mascot/pipo';
 import { MascotService } from '../../core/mascot.service';
 import { SpaceSwitch } from '../../ui/space-switch';
 
@@ -23,7 +23,7 @@ import { SpaceSwitch } from '../../ui/space-switch';
       <app-page-head title="Ajustes" />
 
       <a routerLink="/ajustes/mascote" class="mascot-card">
-        <app-mascot class="mascot-mini" [mood]="mascot.mood()" [look]="state.displayLook()" />
+        <app-mascot class="mascot-mini" [emotion]="mascot.emotion()" [look]="state.displayLook()" [metal]="mascot.metal()" />
         <span class="mi-text">
           <strong>{{ mascotName }}</strong>
           <span>Escolha o visual e veja como ele reage ao seu mês</span>

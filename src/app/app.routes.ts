@@ -1,6 +1,6 @@
 import type { Routes } from '@angular/router';
 import { authGuard, loginGuard } from './core/guards';
-import { MASCOT_NAME } from './ui/mascot/mascot-art';
+import { MASCOT_NAME } from './ui/mascot/pipo';
 
 export const routes: Routes = [
   {

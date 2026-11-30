@@ -25,7 +25,7 @@
 
   <div class="mascot-row">
     <button type="button" class="mascot-btn" (click)="coin.flip()" [attr.aria-label]="'Jogar o ' + mascotName + ' para cima'">
-      <app-mascot #coin class="mascot-home" [mood]="mascot.mood()" [look]="state.displayLook()" (flipped)="onFlip($event)" />
+      <app-mascot #coin class="mascot-home" [emotion]="mascot.emotion()" [look]="state.displayLook()" [metal]="mascot.metal()" (flipped)="onFlip($event)" />
     </button>
     <a class="bubble" routerLink="/ajustes/mascote" [attr.aria-label]="mascotName + ' diz: ' + (quip() ?? mascot.message())" aria-live="polite">
       {{ quip() ?? mascot.message() }}

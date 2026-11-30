@@ -192,46 +192,162 @@ export interface BusinessSettings {
   name: string;
 }
 
-export const DEFAULT_BUSINESS: BusinessSettings = { id: 'business', enabled: false, name: 'Meu negócio' };
+export const DEFAULT_BUSINESS: BusinessSettings = {
+  id: 'business',
+  enabled: false,
+  name: 'Meu negócio',
+};
 
 export function goalsIdFor(space: SpaceId): string {
   return space === PESSOAL ? 'goals' : `goals-${space}`;
 }
 
-/** Opções de cada parte do visual do mascote (a primeira é o padrão). */
-export const LOOK_IDS = {
-  head: ['nenhum', 'bone', 'gorro', 'chapeu', 'coroa', 'fone', 'faixa', 'festa'],
-  eyes: ['nenhum', 'oculos', 'escuros', 'monoculo'],
-  neck: ['nenhum', 'corrente', 'cachecol', 'gravata', 'borboleta', 'medalha'],
-  extra: ['nenhum', 'maleta', 'mochila', 'relogio', 'cafe', 'celular', 'sacola', 'confete'],
-  feet: ['creme', 'vermelho', 'azul', 'preto'],
-  metal: ['ouro', 'prata', 'bronze'],
-} as const;
+/** Encaixes do Pipo: cada um recebe no máximo uma peça. */
+export const MASCOT_SLOTS = [
+  'head',
+  'clip',
+  'ears',
+  'eyes',
+  'top',
+  'outer',
+  'scarf',
+  'neck',
+  'brooch',
+  'watch',
+  'bracelet',
+  'ring',
+  'feet',
+  'bag',
+  'hand',
+] as const;
+export type MascotSlot = (typeof MASCOT_SLOTS)[number];
 
-/** Visual escolhido para o mascote: acessórios, tênis e o metal da moeda. */
-export type MascotLook = { -readonly [K in keyof typeof LOOK_IDS]: (typeof LOOK_IDS)[K][number] };
+/** Uma peça vestida: id do catálogo e, se a peça tiver, a cor escolhida. */
+export interface MascotPiece {
+  id: string;
+  color?: string;
+}
+
+/** Níveis da moeda, do começo ao topo: bronze (5 e 10 centavos), prata (50 centavos) e ouro (1 real). */
+export const COIN_TIERS = ['bronze', 'prata', 'ouro'] as const;
+export type CoinTier = (typeof COIN_TIERS)[number];
+
+/** Cor da moeda: automática (segue o nível), um nível já alcançado, uma cor especial ou personalizada. */
+export const COIN_CHOICES = [
+  'auto',
+  'bronze',
+  'prata',
+  'ouro',
+  'rose',
+  'menta',
+  'lavanda',
+  'ceu',
+  'custom',
+] as const;
+export type CoinChoice = (typeof COIN_CHOICES)[number];
+
+/** Visual escolhido para o mascote. */
+export interface MascotLook {
+  v: 2;
+  items: Partial<Record<MascotSlot, MascotPiece>>;
+  coin: CoinChoice;
+  customColor: string | null;
+  /** Maior nível que a moeda já alcançou (libera as cores). */
+  best: CoinTier;
+}
 
 export const DEFAULT_LOOK: MascotLook = {
-  head: 'nenhum',
-  eyes: 'nenhum',
-  neck: 'nenhum',
-  extra: 'nenhum',
-  feet: 'creme',
-  metal: 'ouro',
+  v: 2,
+  items: {},
+  coin: 'auto',
+  customColor: null,
+  best: 'bronze',
 };
 
-/** Lê um visual salvo (ou de backup), trocando o que não existir mais pelo padrão. */
+/** Visual antigo (desenho em SVG) para o Pipo 3D. */
+const LEGACY: Record<string, Record<string, [MascotSlot, MascotPiece]>> = {
+  head: {
+    bone: ['head', { id: 'bone' }],
+    gorro: ['head', { id: 'gorro' }],
+    chapeu: ['head', { id: 'bucket' }],
+    coroa: ['head', { id: 'coroa' }],
+    fone: ['ears', { id: 'headphone' }],
+    faixa: ['head', { id: 'faixa' }],
+    festa: ['head', { id: 'chapeu-festa' }],
+  },
+  eyes: {
+    oculos: ['eyes', { id: 'redondo' }],
+    escuros: ['eyes', { id: 'sol-retangular' }],
+    monoculo: ['eyes', { id: 'redondo' }],
+  },
+  neck: {
+    corrente: ['neck', { id: 'corrente-ouro' }],
+    cachecol: ['scarf', { id: 'cachecol' }],
+    gravata: ['outer', { id: 'blazer' }],
+    borboleta: ['top', { id: 'camisa-botao' }],
+    medalha: ['neck', { id: 'medalha' }],
+  },
+  extra: {
+    maleta: ['hand', { id: 'maleta' }],
+    mochila: ['bag', { id: 'mochila' }],
+    relogio: ['watch', { id: 'analogico' }],
+    cafe: ['hand', { id: 'cafe' }],
+    celular: ['hand', { id: 'celular' }],
+    sacola: ['bag', { id: 'tote' }],
+  },
+  feet: {
+    creme: ['feet', { id: 'street', color: 'cream' }],
+    vermelho: ['feet', { id: 'street', color: 'wine' }],
+    azul: ['feet', { id: 'retro-tenis', color: 'blue' }],
+    preto: ['feet', { id: 'street', color: 'black' }],
+  },
+};
+
+const PIECE_ID = /^[a-z0-9-]{1,40}$/;
+const PIECE_COLOR = /^([a-z]{2,12}|#[0-9a-f]{6})$/i;
+const HEX = /^#[0-9a-f]{6}$/i;
+
+function piece(raw: unknown): MascotPiece | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { id, color } = raw as Record<string, unknown>;
+  if (typeof id !== 'string' || !PIECE_ID.test(id)) return null;
+  return typeof color === 'string' && PIECE_COLOR.test(color) ? { id, color } : { id };
+}
+
+/** Lê um visual salvo (ou de backup). Aceita o formato antigo e descarta o que for inválido. */
 export function normalizeLook(raw: unknown): MascotLook {
   const src = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-  const pick = <K extends keyof MascotLook>(k: K): MascotLook[K] =>
-    ((LOOK_IDS[k] as readonly string[]).includes(src[k] as string) ? src[k] : DEFAULT_LOOK[k]) as MascotLook[K];
+  const items: Partial<Record<MascotSlot, MascotPiece>> = {};
+  if (src['v'] === 2) {
+    const rawItems = (
+      src['items'] && typeof src['items'] === 'object' ? src['items'] : {}
+    ) as Record<string, unknown>;
+    for (const slot of MASCOT_SLOTS) {
+      const p = piece(rawItems[slot]);
+      if (p) items[slot] = p;
+    }
+  } else {
+    for (const [field, map] of Object.entries(LEGACY)) {
+      const hit = map[src[field] as string];
+      if (hit) items[hit[0]] = { ...hit[1] };
+    }
+  }
+  const coin = (COIN_CHOICES as readonly string[]).includes(src['coin'] as string)
+    ? (src['coin'] as CoinChoice)
+    : 'auto';
+  const customColor =
+    typeof src['customColor'] === 'string' && HEX.test(src['customColor'])
+      ? src['customColor']
+      : null;
+  const best = (COIN_TIERS as readonly string[]).includes(src['best'] as string)
+    ? (src['best'] as CoinTier)
+    : 'bronze';
   return {
-    head: pick('head'),
-    eyes: pick('eyes'),
-    neck: pick('neck'),
-    extra: pick('extra'),
-    feet: pick('feet'),
-    metal: pick('metal'),
+    v: 2,
+    items,
+    coin: coin === 'custom' && !customColor ? 'auto' : coin,
+    customColor,
+    best,
   };
 }
 

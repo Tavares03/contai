@@ -7,12 +7,18 @@ import type { BackupFile } from './backup';
 /** Store falso: avisa na hora, mas as escritas nunca "confirmam" (como o Firestore sem internet). */
 class OfflineStore implements Store {
   readonly kind = 'cloud' as const;
-  private watchers = new Map<CollectionName, (items: { id: string }[], fromServer: boolean) => void>();
+  private watchers = new Map<
+    CollectionName,
+    (items: { id: string }[], fromServer: boolean) => void
+  >();
   private rows = new Map<CollectionName, Map<string, { id: string }>>();
   puts: StoreEntry[] = [];
   putManyCalls = 0;
 
-  watch<T extends { id: string }>(c: CollectionName, cb: (items: T[], fromServer: boolean) => void) {
+  watch<T extends { id: string }>(
+    c: CollectionName,
+    cb: (items: T[], fromServer: boolean) => void,
+  ) {
     this.watchers.set(c, cb as (items: { id: string }[], fromServer: boolean) => void);
     return () => this.watchers.delete(c);
   }
@@ -137,7 +143,13 @@ describe('FinanceStateService', () => {
       app: 'controle-financeiro',
       version: 1,
       exportedAt: '2026-11-28T00:00:00.000Z',
-      data: { categories: DEFAULT_CATEGORIES, cards: [], expenses: [], incomes: [], goals: DEFAULT_GOALS },
+      data: {
+        categories: DEFAULT_CATEGORIES,
+        cards: [],
+        expenses: [],
+        incomes: [],
+        goals: DEFAULT_GOALS,
+      },
     };
     const n = state.importBackup(file);
     expect(store.putManyCalls).toBe(1);
@@ -163,20 +175,44 @@ describe('FinanceStateService', () => {
 
   it('visual do mascote fica salvo e volta no backup', () => {
     const { state, store } = setup();
-    state.saveLook({ head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta', feet: 'azul', metal: 'prata' });
-    expect(state.look().head).toBe('coroa');
-    expect(store.puts.at(-1)).toEqual({
-      c: 'settings',
-      item: { id: 'mascot', head: 'coroa', eyes: 'escuros', neck: 'nenhum', extra: 'maleta', feet: 'azul', metal: 'prata' },
-    });
-    expect(state.exportBackup().data.mascot?.extra).toBe('maleta');
+    const look = {
+      v: 2 as const,
+      items: {
+        head: { id: 'coroa' },
+        hand: { id: 'maleta' },
+        feet: { id: 'street', color: 'blue' },
+      },
+      coin: 'prata' as const,
+      customColor: null,
+      best: 'prata' as const,
+    };
+    state.saveLook(look);
+    expect(state.look().items.head?.id).toBe('coroa');
+    expect(store.puts.at(-1)).toEqual({ c: 'settings', item: { id: 'mascot', ...look } });
+    expect(state.exportBackup().data.mascot?.items.hand?.id).toBe('maleta');
   });
 
   it('lastLoggedAt é o lançamento mais recente', () => {
     const { state } = setup();
     expect(state.lastLoggedAt()).toBeNull();
-    state.saveExpense({ description: 'a', amount: 1, date: '2026-11-01', categoryId: 'c', method: 'pix', installments: 1, createdAt: 100 });
-    state.saveExpense({ description: 'b', amount: 1, date: '2026-10-01', categoryId: 'c', method: 'pix', installments: 1, createdAt: 500 });
+    state.saveExpense({
+      description: 'a',
+      amount: 1,
+      date: '2026-11-01',
+      categoryId: 'c',
+      method: 'pix',
+      installments: 1,
+      createdAt: 100,
+    });
+    state.saveExpense({
+      description: 'b',
+      amount: 1,
+      date: '2026-10-01',
+      categoryId: 'c',
+      method: 'pix',
+      installments: 1,
+      createdAt: 500,
+    });
     expect(state.lastLoggedAt()).toBe(500);
   });
 
@@ -189,9 +225,14 @@ describe('FinanceStateService', () => {
   });
 
   // ---------- Negócios, marcas, fixos e extrato ----------
-  function emitAll(store: OfflineStore, settings: { id: string }[] = [], businesses: { id: string }[] = []) {
+  function emitAll(
+    store: OfflineStore,
+    settings: { id: string }[] = [],
+    businesses: { id: string }[] = [],
+  ) {
     store.emit('categories', DEFAULT_CATEGORIES, true);
-    for (const c of ['cards', 'expenses', 'incomes', 'recurring', 'rules'] as const) store.emit(c, [], true);
+    for (const c of ['cards', 'expenses', 'incomes', 'recurring', 'rules'] as const)
+      store.emit(c, [], true);
     store.emit('businesses', businesses, true);
     store.emit('settings', settings, true);
   }
@@ -203,16 +244,42 @@ describe('FinanceStateService', () => {
     const { state, store } = setup();
     emitAll(store);
     const burger = biz(state, 'Grupo Burger');
-    const pizza = state.createBusiness({ name: 'Pizzaria', icon: '🍕', color: '#2a78d6', template: 'comida' });
+    const pizza = state.createBusiness({
+      name: 'Pizzaria',
+      icon: '🍕',
+      color: '#2a78d6',
+      template: 'comida',
+    });
     expect(state.businesses().map((b) => b.name)).toEqual(['Grupo Burger', 'Pizzaria']);
 
-    state.saveExpense({ description: 'Almoço', amount: 3000, date: '2026-11-10', categoryId: 'cat-comida', method: 'pix', installments: 1 });
+    state.saveExpense({
+      description: 'Almoço',
+      amount: 3000,
+      date: '2026-11-10',
+      categoryId: 'cat-comida',
+      method: 'pix',
+      installments: 1,
+    });
     state.setSpace(burger);
     expect(state.categories().some((c) => c.id === `cat-${burger}-retirada`)).toBe(true);
     expect(state.categories().some((c) => c.id === `cat-${burger}-bebidas`)).toBe(true);
-    state.saveExpense({ description: 'Carne', amount: 50000, date: '2026-11-10', categoryId: `cat-${burger}-insumos`, method: 'pix', installments: 1 });
+    state.saveExpense({
+      description: 'Carne',
+      amount: 50000,
+      date: '2026-11-10',
+      categoryId: `cat-${burger}-insumos`,
+      method: 'pix',
+      installments: 1,
+    });
     state.setSpace(pizza);
-    state.saveExpense({ description: 'Queijo', amount: 20000, date: '2026-11-10', categoryId: `cat-${pizza}-insumos`, method: 'pix', installments: 1 });
+    state.saveExpense({
+      description: 'Queijo',
+      amount: 20000,
+      date: '2026-11-10',
+      categoryId: `cat-${pizza}-insumos`,
+      method: 'pix',
+      installments: 1,
+    });
 
     expect(state.expenses().map((e) => e.description)).toEqual(['Queijo']);
     state.setSpace(burger);
@@ -229,11 +296,26 @@ describe('FinanceStateService', () => {
     const b = biz(state, 'B');
     state.setSpace(a);
     state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-10', amount: 100000 });
-    state.saveExpense({ description: 'x', amount: 30000, date: '2026-11-10', categoryId: `cat-${a}-insumos`, method: 'pix', installments: 1 });
+    state.saveExpense({
+      description: 'x',
+      amount: 30000,
+      date: '2026-11-10',
+      categoryId: `cat-${a}-insumos`,
+      method: 'pix',
+      installments: 1,
+    });
     state.setSpace(b);
     state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-11', amount: 50000 });
-    expect(state.spaceResult(a, '2026-11')).toMatchObject({ revenue: 100000, cashOut: 30000, result: 70000 });
-    expect(state.spaceResult(b, '2026-11')).toMatchObject({ revenue: 50000, cashOut: 0, result: 50000 });
+    expect(state.spaceResult(a, '2026-11')).toMatchObject({
+      revenue: 100000,
+      cashOut: 30000,
+      result: 70000,
+    });
+    expect(state.spaceResult(b, '2026-11')).toMatchObject({
+      revenue: 50000,
+      cashOut: 0,
+      result: 50000,
+    });
   });
 
   it('arquivar um negócio volta para o Pessoal e não apaga nada', () => {
@@ -245,7 +327,9 @@ describe('FinanceStateService', () => {
     state.archiveBusiness(id);
     expect(state.space()).toBe('pessoal');
     expect(state.hasBusiness()).toBe(false);
-    expect(state.exportBackup().data.incomes.some((i) => i.kind === 'venda' && i.space === id)).toBe(true);
+    expect(
+      state.exportBackup().data.incomes.some((i) => i.kind === 'venda' && i.space === id),
+    ).toBe(true);
     state.restoreBusiness(id);
     expect(state.businesses().map((b) => b.id)).toEqual([id]);
   });
@@ -266,12 +350,24 @@ describe('FinanceStateService', () => {
     const id = biz(state, 'Loja');
     state.setSpace(id);
     state.saveIncome({ name: 'Vendas do dia', kind: 'venda', date: '2026-11-10', amount: 500000 });
-    state.saveExpense({ description: 'Pró-labore', amount: 200000, date: '2026-11-15', categoryId: `cat-${id}-retirada`, method: 'pix', installments: 1 });
+    state.saveExpense({
+      description: 'Pró-labore',
+      amount: 200000,
+      date: '2026-11-15',
+      categoryId: `cat-${id}-retirada`,
+      method: 'pix',
+      installments: 1,
+    });
     expect(state.data().expenses).toHaveLength(0);
     expect(state.parcels()).toHaveLength(1); // aparece na lista de custos
     state.setSpace('pessoal');
     expect(state.data().incomes).toEqual([
-      expect.objectContaining({ kind: 'avulsa', month: '2026-11', amount: 200000, name: 'Retiradas · Loja' }),
+      expect.objectContaining({
+        kind: 'avulsa',
+        month: '2026-11',
+        amount: 200000,
+        name: 'Retiradas · Loja',
+      }),
     ]);
     expect(state.incomes()).toHaveLength(0);
   });
@@ -282,11 +378,46 @@ describe('FinanceStateService', () => {
     const id = biz(state, 'Grupo Burger', ['Carne', 'Frango']);
     state.setSpace(id);
     const [carne, frango] = state.brands();
-    state.saveIncome({ name: 'Vendas', kind: 'venda', date: '2026-11-10', amount: 900000, brandId: carne.id });
-    state.saveIncome({ name: 'Vendas', kind: 'venda', date: '2026-11-10', amount: 600000, brandId: frango.id });
-    state.saveExpense({ description: 'Carne', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-insumos`, method: 'pix', installments: 1, brandId: carne.id });
-    state.saveExpense({ description: 'Frango', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-insumos`, method: 'pix', installments: 1, brandId: frango.id });
-    state.saveExpense({ description: 'Aluguel', amount: 300000, date: '2026-11-05', categoryId: `cat-${id}-aluguel`, method: 'pix', installments: 1 });
+    state.saveIncome({
+      name: 'Vendas',
+      kind: 'venda',
+      date: '2026-11-10',
+      amount: 900000,
+      brandId: carne.id,
+    });
+    state.saveIncome({
+      name: 'Vendas',
+      kind: 'venda',
+      date: '2026-11-10',
+      amount: 600000,
+      brandId: frango.id,
+    });
+    state.saveExpense({
+      description: 'Carne',
+      amount: 300000,
+      date: '2026-11-05',
+      categoryId: `cat-${id}-insumos`,
+      method: 'pix',
+      installments: 1,
+      brandId: carne.id,
+    });
+    state.saveExpense({
+      description: 'Frango',
+      amount: 300000,
+      date: '2026-11-05',
+      categoryId: `cat-${id}-insumos`,
+      method: 'pix',
+      installments: 1,
+      brandId: frango.id,
+    });
+    state.saveExpense({
+      description: 'Aluguel',
+      amount: 300000,
+      date: '2026-11-05',
+      categoryId: `cat-${id}-aluguel`,
+      method: 'pix',
+      installments: 1,
+    });
 
     expect(state.expenses()).toHaveLength(3);
     state.setBrandFilter(frango.id);
@@ -308,7 +439,15 @@ describe('FinanceStateService', () => {
   it('a marca só fica guardada em lançamentos de negócio', () => {
     const { state, store } = setup();
     emitAll(store);
-    const id = state.saveExpense({ description: 'x', amount: 1, date: '2026-11-10', categoryId: 'cat-comida', method: 'pix', installments: 1, brandId: 'qualquer' });
+    const id = state.saveExpense({
+      description: 'x',
+      amount: 1,
+      date: '2026-11-10',
+      categoryId: 'cat-comida',
+      method: 'pix',
+      installments: 1,
+      brandId: 'qualquer',
+    });
     expect(state.expenses().find((e) => e.id === id)?.brandId).toBeUndefined();
   });
 
@@ -348,22 +487,64 @@ describe('FinanceStateService', () => {
   it('"Repetir todo mês" cria o fixo e conta o lançamento de hoje como o do mês', () => {
     const { state, store } = setup();
     emitAll(store);
-    const id = state.saveExpenseAsRecurring({ description: 'Netflix', amount: 5590, date: '2026-11-03', categoryId: 'cat-lazer', method: 'pix', installments: 1 });
+    const id = state.saveExpenseAsRecurring({
+      description: 'Netflix',
+      amount: 5590,
+      date: '2026-11-03',
+      categoryId: 'cat-lazer',
+      method: 'pix',
+      installments: 1,
+    });
     TestBed.tick();
     const r = state.recurring()[0];
     expect(r).toMatchObject({ day: 3, startMonth: '2026-11', lastMonth: '2026-11' });
-    expect(state.expenses().filter((e) => e.recurringId === r.id).map((e) => e.id)).toEqual([id]);
+    expect(
+      state
+        .expenses()
+        .filter((e) => e.recurringId === r.id)
+        .map((e) => e.id),
+    ).toEqual([id]);
   });
 
   it('lembrar um nome do extrato categoriza os pendentes iguais', () => {
     const { state, store } = setup();
     emitAll(store);
-    const base = { amount: 1200, method: 'credito' as const, installments: 1, categoryId: 'pendente', description: 'Pg *Guilherme' };
+    const base = {
+      amount: 1200,
+      method: 'credito' as const,
+      installments: 1,
+      categoryId: 'pendente',
+      description: 'Pg *Guilherme',
+    };
     state.importEntries(
       [
-        { ...base, id: 'a', date: '2026-11-01', createdAt: 1, pending: true, importKey: 'PG *GUILHERME', bankText: 'PG *GUILHERME 1' },
-        { ...base, id: 'b', date: '2026-11-02', createdAt: 2, pending: true, importKey: 'PG *GUILHERME', bankText: 'PG *GUILHERME 2' },
-        { ...base, id: 'c', date: '2026-11-03', createdAt: 3, pending: true, importKey: 'OUTRA COISA', bankText: 'OUTRA COISA' },
+        {
+          ...base,
+          id: 'a',
+          date: '2026-11-01',
+          createdAt: 1,
+          pending: true,
+          importKey: 'PG *GUILHERME',
+          bankText: 'PG *GUILHERME 1',
+        },
+        {
+          ...base,
+          id: 'b',
+          date: '2026-11-02',
+          createdAt: 2,
+          pending: true,
+          importKey: 'PG *GUILHERME',
+          bankText: 'PG *GUILHERME 2',
+        },
+        {
+          ...base,
+          id: 'c',
+          date: '2026-11-03',
+          createdAt: 3,
+          pending: true,
+          importKey: 'OUTRA COISA',
+          bankText: 'OUTRA COISA',
+        },
       ],
       [],
     );
@@ -372,9 +553,19 @@ describe('FinanceStateService', () => {
     expect(n).toBe(2);
     expect(state.pendingExpenses().map((e) => e.id)).toEqual(['c']);
     const a = state.expenses().find((e) => e.id === 'a')!;
-    expect(a).toMatchObject({ categoryId: 'cat-transporte', description: 'Estacionamento', bankText: 'PG *GUILHERME 1' });
+    expect(a).toMatchObject({
+      categoryId: 'cat-transporte',
+      description: 'Estacionamento',
+      bankText: 'PG *GUILHERME 1',
+    });
     expect(a.pending).toBeUndefined();
-    expect(state.rules()).toEqual([expect.objectContaining({ key: 'PG *GUILHERME', categoryId: 'cat-transporte', name: 'Estacionamento' })]);
+    expect(state.rules()).toEqual([
+      expect.objectContaining({
+        key: 'PG *GUILHERME',
+        categoryId: 'cat-transporte',
+        name: 'Estacionamento',
+      }),
+    ]);
   });
 
   it('backup leva e traz fixos, nomes, metas e os negócios', () => {
@@ -382,11 +573,21 @@ describe('FinanceStateService', () => {
     emitAll(store);
     biz(state, 'Loja', ['Marca A']);
     state.saveRule('PG *GUILHERME', 'cat-transporte');
-    state.saveRecurring({ description: 'Aluguel', amount: 1000, categoryId: 'cat-moradia', method: 'pix', day: 28, startMonth: '2026-11' });
+    state.saveRecurring({
+      description: 'Aluguel',
+      amount: 1000,
+      categoryId: 'cat-moradia',
+      method: 'pix',
+      day: 28,
+      startMonth: '2026-11',
+    });
     const b = state.exportBackup();
     expect(b.data.rules).toHaveLength(1);
     expect(b.data.recurring).toHaveLength(1);
-    expect(b.data.businesses?.[0]).toMatchObject({ name: 'Loja', brands: [expect.objectContaining({ name: 'Marca A' })] });
+    expect(b.data.businesses?.[0]).toMatchObject({
+      name: 'Loja',
+      brands: [expect.objectContaining({ name: 'Marca A' })],
+    });
     const other = setup();
     other.state.importBackup(b);
     const items = other.store.puts.map((p) => p.c);

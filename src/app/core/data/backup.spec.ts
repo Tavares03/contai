@@ -59,7 +59,9 @@ describe('readLocalBackup', () => {
   });
 
   it('só com as categorias padrão também devolve null', () => {
-    expect(readLocalBackup(mem({ 'contai.v1.categories': { 'cat-comida': DEFAULT_CATEGORIES[0] } }))).toBeNull();
+    expect(
+      readLocalBackup(mem({ 'contai.v1.categories': { 'cat-comida': DEFAULT_CATEGORIES[0] } })),
+    ).toBeNull();
   });
 
   it('monta um backup com o que está no aparelho', () => {
@@ -67,16 +69,22 @@ describe('readLocalBackup', () => {
       mem({
         'contai.v1.expenses': { e1: valid.data.expenses[0] },
         'contai.v1.categories': { 'cat-comida': DEFAULT_CATEGORIES[0] },
-        'contai.v1.settings': { mascot: { id: 'mascot', head: 'coroa', eyes: 'nenhum', neck: 'nenhum', extra: 'nenhum' } },
+        'contai.v1.settings': {
+          mascot: { id: 'mascot', head: 'coroa', eyes: 'nenhum', neck: 'nenhum', extra: 'nenhum' },
+        },
       }),
     )!;
     expect(b.data.expenses).toHaveLength(1);
     expect(b.data.categories).toHaveLength(1);
-    expect(b.data.mascot?.head).toBe('coroa');
+    // visual antigo (desenho em SVG) vira o visual do Pipo 3D
+    expect(b.data.mascot?.items.head?.id).toBe('coroa');
+    expect(b.data.mascot?.coin).toBe('auto');
   });
 
   it('dado corrompido no aparelho é ignorado', () => {
-    const s = { getItem: (k: string) => (k === 'contai.v1.expenses' ? '{quebrado' : null) } as Storage;
+    const s = {
+      getItem: (k: string) => (k === 'contai.v1.expenses' ? '{quebrado' : null),
+    } as Storage;
     expect(readLocalBackup(s)).toBeNull();
   });
 });

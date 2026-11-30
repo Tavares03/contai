@@ -184,7 +184,9 @@
 
 /* Mascote pequeno na marca do menu lateral */
 .brand-mascot {
+  display: block;
   width: 32px;
+  height: 32px;
   border-radius: 9px;
   overflow: hidden;
 }

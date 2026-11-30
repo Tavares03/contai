@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="public/icons/icon-192x192.png" alt="Tostão, a moedinha mascote do Contaí" width="96" height="96">
+  <img src="public/icons/icon-192x192.png" alt="Pipo, a moedinha mascote do Contaí" width="96" height="96">
 </p>
 
 <h1 align="center">Contaí</h1>
@@ -16,7 +16,9 @@
 
 Lance os gastos do dia a dia e veja, no fim do mês, para onde foi o dinheiro: quanto da renda foi para cada categoria, quanto passou por cada cartão, como o mês se compara aos anteriores e se as metas foram cumpridas.
 
-Quem acompanha o seu mês é o **Tostão**, uma moedinha de ouro de tênis e braços para cima. Ele fica radiante quando sobra muito dinheiro, feliz quando sobra bem, confuso com gasto do extrato sem categoria, apreensivo quando a renda está acabando, bravo quando uma meta estoura, triste quando as saídas passam da renda e pega no sono quando você passa dias sem lançar nada. Toque nele para jogar cara ou coroa.
+Quem acompanha o seu mês é o **Pipo**, uma moedinha 3D de acabamento fosco, com bracinhos, perninhas e rosto expressivo. Ele muda de emoção conforme o mês: comemora quando sobra dinheiro, fica pensativo com gasto sem categoria ou quando um teto estoura, preocupado quando a renda está acabando e sonolento (depois com saudade) quando você passa dias sem lançar nada. Nada de bronca: no aperto ele ajuda a replanejar. Toque nele para jogar cara ou coroa.
+
+A moeda também sobe de nível: começa em **bronze** (como as de 5 e 10 centavos), vira **prata** (como a de 50 centavos) com algumas semanas de uso e o mês estável, e chega ao **ouro** (como a de 1 real) com bastante tempo de uso e o mês sobrando. Se o mês aperta, ela desce um degrau até as contas se ajeitarem. No ouro liberam as cores especiais e a cor personalizada.
 
 ## Funcionalidades
 
@@ -30,7 +32,7 @@ Quem acompanha o seu mês é o **Tostão**, uma moedinha de ouro de tênis e bra
 - **Cartões** com limite, fechamento, vencimento e faturas, incluindo compras parceladas.
 - **Relatório mensal** com % da renda por categoria, formas de pagamento, cartões e comparação com os meses anteriores.
 - **Metas** de teto por categoria, de uso do limite de cada cartão e de quanto guardar da renda.
-- **Tostão**, o mascote que muda de humor (e de pose) conforme o mês. Dá para escolher boné, óculos, corrente, fone, relógio, a cor do tênis e até o metal da moeda (ouro, prata ou bronze).
+- **Pipo**, o mascote 3D que muda de emoção (e de pose) conforme o mês. São mais de 100 peças para vestir (bonés, óculos, roupas, colares, relógios, calçados, bolsas e objetos), 20 emoções, animações e a moeda que evolui de bronze para prata e ouro.
 - Instalável na tela inicial, funciona sem internet e tem modo claro e escuro.
 - Dados na nuvem (Firebase) ou só no aparelho, com backup em arquivo.
 
@@ -56,7 +58,7 @@ npm install
 npm start          # http://localhost:4200
 npm test -- --watch=false
 npm run start:local   # http://localhost:4301, sem login e sem tocar na sua conta
-npm run icons         # refaz os ícones do app a partir do desenho do mascote (precisa do Chrome)
+npm run icons         # refaz os ícones do app a partir do Pipo 3D (precisa do Chrome)
 ```
 
 Sem o Firebase configurado, o app roda em **modo local**: os dados ficam só no navegador do aparelho.

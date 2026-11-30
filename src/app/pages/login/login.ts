@@ -12,25 +12,48 @@ import { DEFAULT_LOOK, type MascotLook } from '../../core/models';
   template: `
     <div class="login">
       <section class="hero">
-        <app-mascot class="login-mascot" mood="feliz" [look]="look" />
+        <app-mascot class="login-mascot" emotion="confiante" [look]="look" />
         <h1>Contaí</h1>
         <p>Seus gastos, rendas e cartões guardados com segurança na sua conta.</p>
       </section>
 
       <div class="box">
         <div class="segmented tabs" role="group" aria-label="Entrar ou criar conta">
-          <button type="button" [attr.aria-pressed]="mode() === 'entrar'" (click)="setMode('entrar')">Entrar</button>
-          <button type="button" [attr.aria-pressed]="mode() === 'criar'" (click)="setMode('criar')">Criar conta</button>
+          <button
+            type="button"
+            [attr.aria-pressed]="mode() === 'entrar'"
+            (click)="setMode('entrar')"
+          >
+            Entrar
+          </button>
+          <button type="button" [attr.aria-pressed]="mode() === 'criar'" (click)="setMode('criar')">
+            Criar conta
+          </button>
         </div>
 
         <form (submit)="$event.preventDefault(); submit()" novalidate>
           <div class="field">
             <label for="email">E-mail</label>
-            <input id="email" class="input" type="email" autocomplete="email" inputmode="email" [value]="email()" (input)="email.set($any($event.target).value)" />
+            <input
+              id="email"
+              class="input"
+              type="email"
+              autocomplete="email"
+              inputmode="email"
+              [value]="email()"
+              (input)="email.set($any($event.target).value)"
+            />
           </div>
           <div class="field">
             <label for="pw">Senha</label>
-            <input id="pw" class="input" type="password" [attr.autocomplete]="mode() === 'entrar' ? 'current-password' : 'new-password'" [value]="password()" (input)="password.set($any($event.target).value)" />
+            <input
+              id="pw"
+              class="input"
+              type="password"
+              [attr.autocomplete]="mode() === 'entrar' ? 'current-password' : 'new-password'"
+              [value]="password()"
+              (input)="password.set($any($event.target).value)"
+            />
             @if (mode() === 'criar') {
               <span class="hint">Pelo menos 6 caracteres.</span>
             }
@@ -56,7 +79,12 @@ import { DEFAULT_LOOK, type MascotLook } from '../../core/models';
           <p class="note">No app instalado no iPhone, entre com e-mail e senha.</p>
         } @else {
           <p class="or"><span>ou</span></p>
-          <button type="button" class="btn btn-ghost btn-block" [disabled]="busy()" (click)="google()">
+          <button
+            type="button"
+            class="btn btn-ghost btn-block"
+            [disabled]="busy()"
+            (click)="google()"
+          >
             <span class="g" aria-hidden="true">G</span> Continuar com Google
           </button>
         }
@@ -155,7 +183,15 @@ import { DEFAULT_LOOK, type MascotLook } from '../../core/models';
 })
 export class LoginPage {
   /** Na entrada ele aparece no estilo: boné virado e corrente. */
-  protected readonly look: MascotLook = { ...DEFAULT_LOOK, head: 'bone', neck: 'corrente' };
+  protected readonly look: MascotLook = {
+    ...DEFAULT_LOOK,
+    items: {
+      head: { id: 'bone-tras', color: 'black' },
+      eyes: { id: 'sol-retangular' },
+      neck: { id: 'corrente-ouro' },
+      feet: { id: 'street', color: 'cream' },
+    },
+  };
   private auth = inject(AuthService);
   private router = inject(Router);
   protected readonly mode = signal<'entrar' | 'criar'>('entrar');

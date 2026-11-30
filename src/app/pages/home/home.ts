@@ -15,7 +15,7 @@ import { byId, METHOD_LABEL, tint, categoryFrom } from '../../core/view';
 import { DonutChart, type DonutSegment } from '../../ui/donut-chart';
 import { Icon } from '../../ui/icon';
 import { Mascot, type CoinSide } from '../../ui/mascot/mascot';
-import { MASCOT_NAME } from '../../ui/mascot/mascot-art';
+import { MASCOT_NAME } from '../../ui/mascot/pipo';
 import { MascotService } from '../../core/mascot.service';
 import { MigrationService } from '../../core/migration.service';
 import { BrlPipe, PctPipe } from '../../ui/money.pipe';
