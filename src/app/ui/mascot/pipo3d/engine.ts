@@ -498,6 +498,7 @@ const emptyLook = () => Object.fromEntries(SLOTS.map((s) => [s, null]));
 
 /** Braço vestido: quanto a manga pode afundar na roupa (fração do raio), quanto do ombro fica escondido, trecho livre junto ao ombro e afastamento máximo do punho. */
 const ARMFIT = { kappa: 0.35, hide: 0.3, skip: 0.2, maxB: 0.24, maxObs: 0.4 };
+const _b = Array.from({ length: 18 }, () => V()), _bm = new THREE.Matrix4();
 const _a = Array.from({ length: 8 }, () => V()), _aq = Array.from({ length: 8 }, () => ({ pz: 0, pr: 0, sz: 1, u: 0 }));
 function armState() { return { t: V(), pole: V(), shape: 'round', hrot: V(), hrotW: 0, fix: 0 }; }
 function legState() { return { t: V(), pole: V(), yaw: 0, pitch: 0 }; }
@@ -641,6 +642,7 @@ class Pipo {
     const hidden = this.hiddenSlots();
     for (const s of SLOTS) { const r = this.mounted[s]; if (r) r.objs.forEach((o) => (o.visible = !hidden.has(s))); }
     this.fitLayers(hidden);
+    this.dressCtx = this.surfaceCtx(); // para a bolsinha de pulso desviar do corpo vestido
     this.posePropsFor = null; // reavalia necessidades da pose (fone, óculos)
   }
   /**
@@ -941,6 +943,62 @@ class Pipo {
     }
     if (w < 1) { S.lerpVectors(S0, S, w); T.lerpVectors(T0, T, w); }
   }
+  /**
+   * Bolsinha de pulso: pêndulo (verlet) pendurado no ponto mais baixo da argola do pulso, com
+   * gravidade e amortecimento. Desvia do corpo vestido e não passa do chão. dt = 0: parada, pendurada reto.
+   */
+  swingBag(dt) {
+    const r = this.mounted.bag, g = r && r.item.dangle && r.held; if (!g) return;
+    const D = g.userData.dangle, A = this.arms[D.side], B = this.body, sim = (D.sim ??= { p: V(), q: V(), ok: false });
+    const dir = _b[0].subVectors(A.W, A.S).normalize(), piv = _b[1].copy(A.W).addScaledVector(dir, -0.012);
+    const down = _b[2].set(0, -1, 0).addScaledVector(dir, dir.y), dl = down.length();
+    if (dl > 1e-3) piv.addScaledVector(down, (0.085 * Math.min(1, dl / 0.3)) / dl);
+    _bm.copy(B.matrix).invert();
+    if (!sim.ok || dt <= 0) { sim.p.copy(piv); sim.p.y -= D.len; this.bagCollide(sim.p, D); sim.q.copy(sim.p); sim.ok = true; }
+    else {
+      const n = Math.min(4, Math.ceil(dt * 60)), h = dt / n;
+      for (let i = 0; i < n; i++) {
+        const v = _b[3].subVectors(sim.p, sim.q).multiplyScalar(Math.exp(-2.6 * h));
+        sim.q.copy(sim.p); sim.p.add(v); sim.p.y -= 10 * h * h;
+        const d = _b[4].subVectors(sim.p, piv), len = d.length() || 1; if (len > D.len) sim.p.copy(piv).addScaledVector(d, D.len / len);
+        this.bagCollide(sim.p, D);
+      }
+    }
+    // pendurada pela alça; a face larga virada para fora do corpo
+    const up = _b[5].subVectors(piv, sim.p); if (up.lengthSq() < 1e-8) up.set(0, 1, 0); up.normalize();
+    // apoiada no chão, ela fica em pé
+    const onFloor = smoothstep(D.half + 0.12, D.half + 0.01, sim.p.y); if (onFloor > 0) up.lerp(_b[2].set(0, 1, 0), onFloor).normalize();
+    const pl = _b[6].copy(sim.p).applyMatrix4(_bm), out = _b[7].set(pl.x, 0, pl.z * 2.5); if (out.lengthSq() < 1e-6) out.set(D.side === 'L' ? -1 : 1, 0, 0);
+    out.normalize().applyQuaternion(B.quaternion).addScaledVector(up, -out.dot(up)); if (out.lengthSq() < 1e-6) out.set(1, 0, 0); out.normalize();
+    const side = _b[8].crossVectors(up, out).normalize();
+    _bm.makeBasis(side, up, out); D.pouch.quaternion.setFromRotationMatrix(_bm); D.pouch.position.copy(sim.p);
+    // nunca abaixo do chão, qualquer que seja a inclinação
+    const low = D.pouch.position.y - (Math.abs(side.y) * 0.17 + Math.abs(up.y) * D.half + Math.abs(out.y) * 0.05);
+    if (low < 0) D.pouch.position.y -= low;
+    // as duas pernas da alcinha, dos cantos da bolsa até a argola
+    D.legs.forEach((leg, k) => {
+      const cn = _b[9].set(...D.corners[k]).applyQuaternion(D.pouch.quaternion).add(D.pouch.position), y = _b[10].subVectors(piv, cn), len = y.length() || 1e-3;
+      y.divideScalar(len); const x = _b[11].crossVectors(y, out).normalize(), z = _b[2].crossVectors(x, y);
+      _bm.makeBasis(x, y, z); leg.quaternion.setFromRotationMatrix(_bm); leg.position.copy(cn); leg.scale.set(1, len, 1);
+    });
+  }
+  /** Tira a bolsinha de dentro do corpo vestido e de baixo do chão. */
+  bagCollide(p, D) {
+    const pl = _b[12].copy(p).applyMatrix4(_bm);
+    clearPoint(pl, D.rad, this.dressCtx || {});
+    p.copy(pl).applyMatrix4(this.body.matrix);
+    // a mão (do punho até a ponta dos dedos) e o próprio braço: a bolsinha fica do lado deles, não dentro
+    const A = this.arms[D.side], H = A.hand, tip = _b[13].set(0, 0.24, 0).applyQuaternion(H.quaternion).add(H.position);
+    const sl = this.shell && this.shell.sleeve ? this.shell.sleeve.r : K.armR;
+    this.pushOffSegment(p, H.position, tip, 0.1 + D.rad * 0.7);
+    this.pushOffSegment(p, A.S, A.W, sl + D.rad * 0.8);
+    if (p.y < D.half) p.y = D.half;
+  }
+  /** Afasta o ponto p de um segmento (cápsula de raio rad). */
+  pushOffSegment(p, a, b, rad) {
+    const ab = _b[14].subVectors(b, a), t = clamp(_b[15].subVectors(p, a).dot(ab) / (ab.lengthSq() || 1), 0, 1), q = _b[16].copy(a).addScaledVector(ab, t), off = _b[17].subVectors(p, q), d = off.length();
+    if (d < rad) { if (d < 1e-4) off.set(0, 0, 1); p.copy(q).addScaledVector(off.normalize(), rad); }
+  }
   gripPoint(side, out) { const H = this.arms[side].hand; return out.set(0.052 * HAND_S * (side === 'L' ? -1 : 1), 0.078 * HAND_S, 0).applyQuaternion(H.quaternion).add(H.position); }
   /** Coloca o objeto na mão pela pegada dele: a mão manda, o objeto acompanha (lado esquerdo espelhado). */
   placeOnHand(o, side, grip) {
@@ -962,7 +1020,7 @@ class Pipo {
     for (const r of this.poseRecs) if (r.held && r.prop && ITEMS[r.prop.id]?.grip) this.placeOnHand(r.held, r.prop.attach, ITEMS[r.prop.id].grip);
     // bolsa carregada na mão, ou no chão quando as duas mãos estão ocupadas
     const br = this.mounted.bag;
-    if (br && br.held) {
+    if (br && br.held && !br.item.dangle) {
       if (this.bagSide && br.item.grip) this.placeOnHand(br.held, this.bagSide, br.item.grip);
       else { const f = br.held.userData.floor; br.held.quaternion.identity(); br.held.scale.setScalar(1); br.held.position.set(...f.pos); br.held.rotation.set(...f.rot); }
     }
@@ -982,13 +1040,14 @@ class Pipo {
     this.blend(1 - Math.exp(-dt * 11));
     if (this.ended) { if (this.ended.end) this.ended.end(this); this.ended = null; }
     this.applyRig();
+    this.swingBag(dt);
     this.updateFace(1 - Math.exp(-dt * 12));
     for (const r of [...this.poseRecs, this.mounted.hand]) if (r) r.objs.forEach((o) => o.userData.tick && o.userData.tick(this.time, this.reduced));
   }
   snap() { // aplica tudo sem transição (pranchas e exportação)
     this.blink.p = -1; this.blink.t = 0;
     this.syncPoseProps(); const keep = this.action; this.action = null; this.buildGoal(0); this.action = keep;
-    this.handK = 1; this.fitK = 1; this.blend(1); this.applyRig(); this.updateFace(1, true);
+    this.handK = 1; this.fitK = 1; this.blend(1); this.applyRig(); this.swingBag(0); this.updateFace(1, true);
     for (const r of [...this.poseRecs, this.mounted.hand]) if (r) r.objs.forEach((o) => o.userData.tick && o.userData.tick(0.6, true));
   }
 }
@@ -1603,17 +1662,16 @@ item('transversal', { name: 'Bolsa transversal', slot: 'bag', rarity: 'comum', c
     return { body: grp('Crossbody', mesh(sweep(L.pts, 0.03, { segs: 260, radial: 8, sx: 1.8, sy: 0.38, refAt: L.refAt }), fabric(hexOf(c))), bag),
       obstacle: { x: [bx - 0.062, bx + 0.062], y: [yC - 0.13, yT + 0.03], z: [-0.18, 0.18] } };
   } });
-item('shoulder', { name: 'Shoulder bag', slot: 'bag', rarity: 'incomum', colors: ['black', 'wine', 'cream', 'rose'], coll: ['streetwear'], thumb: 'worn',
-  build: (c, ctx) => {
-    // bolsa baguete pendurada de lado, mais baixa. A alça sobe pela lateral e passa por cima do
-    // começo do braço: o braço sai entre as duas pernas da alça (a da frente e a de trás).
-    const m = lacquer(hexOf(c), 0.55), yC = -0.62, yT = yC + 0.1, bx = -(sideX(yT, ctx) + 0.066), zf = 0.25, zb = -0.17, zc = (zf + zb) / 2;
-    const bag = grp('Bag', mesh(G.capsule(0.1, zf - zb - 0.2, 18), m, [bx, yC, zc], [Math.PI / 2, 0, 0], [0.6, 1, 1]), mesh(G.rbox(0.02, 0.05, 0.04, 0.008), metal(COL.metalGold), [bx - 0.06, yC + 0.03, zc]));
-    const xs = -(sideX(-0.04, ctx) + 0.03), arch = [];
-    for (let i = 0; i <= 8; i++) { const f = (i / 8) * Math.PI, sn = Math.sin(f), cs = Math.cos(f); arch.push({ p: [xs - 0.02 * sn, -0.11 + 0.16 * sn, zc + (zf - zc) * cs], n: [-0.45, sn, cs * 0.9] }); }
-    const L = bodyPath([{ p: [bx, yT - 0.015, zf - 0.04], n: [-1, 0, 0] }, ...arch, { p: [bx, yT - 0.015, zb + 0.04], n: [-1, 0, 0] }], 0.022, ctx, { n: 140 });
-    return { body: grp('Shoulder', mesh(sweep(L.pts, 0.02, { segs: 160, radial: 8, sx: 1.5, sy: 0.5, refAt: L.refAt }), m), bag),
-      obstacle: { x: [bx - 0.066, bx + 0.066], y: [yC - 0.1, yC + 0.1], z: [zb, zf] } };
+/* Bolsinha de pulso: presa por uma alcinha a uma argola no pulso esquerdo e pendurada pela
+   gravidade. Acompanha o braço em qualquer gesto, balança um pouco e não entra no corpo nem no chão. */
+item('shoulder', { name: 'Bolsinha de pulso', slot: 'bag', rarity: 'incomum', colors: ['black', 'wine', 'cream', 'rose'], coll: ['streetwear'], thumb: 'worn', dangle: true,
+  build: (c) => {
+    const m = lacquer(hexOf(c), 0.55), st = lacquer(hexOf(c), 0.45);
+    const pouch = grp('Bag', mesh(G.capsule(0.088, 0.16, 18), m, [0, 0, 0], [0, 0, Math.PI / 2], [1, 1, 0.56]), mesh(G.rbox(0.3, 0.07, 0.012, 0.006), m, [0, 0.042, 0.045], [-0.2, 0, 0]), mesh(G.rbox(0.04, 0.032, 0.014, 0.006), metal(COL.metalGold), [0, 0.0, 0.053]));
+    const legGeo = new THREE.BoxGeometry(0.026, 1, 0.008).translate(0, 0.5, 0), legs = [mesh(legGeo, st), mesh(legGeo, st)];
+    const g = grp('Wristlet', pouch, ...legs);
+    Object.assign(g.userData, { dangle: { side: 'L', len: 0.38, rad: 0.085, half: 0.09, corners: [[-0.11, 0.065, 0], [0.11, 0.065, 0]], pouch, legs } });
+    return { held: g, wristL: grp('WristletRing', mesh(G.torus(0.074, 0.011, 8, 28), st, [0, -K.fore + 0.012, 0], [Math.PI / 2, 0, 0])) };
   } });
 item('pochete', { name: 'Pochete', slot: 'bag', rarity: 'incomum', colors: ['black', 'olive', 'rose', 'blue'], thumb: 'worn',
   build: (c, ctx) => { const y = -0.76, z = surfaceZ(0, y, ctx), w = Math.sqrt(1 - y * y) + 0.06 + (ctx.top ? 0.07 : 0) + (ctx.outer ? 0.1 : 0);
